@@ -6,7 +6,9 @@ import io.github.davlatov284.octo.internal.OctoJson;
 
 /**
  * Discriminates the three OCTO callback payload shapes that can all arrive on
- * the same merchant URL (docs §11.19):
+ * a merchant webhook URL — status and capture callbacks on {@code notify_url}, tokenization
+ * results on {@code bind_notify_url} (this library points both at one endpoint by default, so a
+ * single parser handles all three) (docs §11.19):
  * <ul>
  *   <li>{@code accept_status} + {@code octo_secret} → {@link CaptureCallback}</li>
  *   <li>{@code card_token} → {@link TokenCallback}</li>

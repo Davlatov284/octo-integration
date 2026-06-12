@@ -78,6 +78,17 @@ class NotificationParserTest {
     }
 
     @Test
+    void tokenCallbackToStringMasksPan() {
+        TokenCallback t = (TokenCallback) NotificationParser.parse(TOKEN_JSON);
+        assertThat(t.toString())
+                .doesNotContain("4276380012341025")
+                .doesNotContain("BOB MARLEY")
+                .contains("427638******1025")
+                .contains("cardHolderName=****");
+        assertThat(t.pan()).isEqualTo("4276380012341025"); // accessor unchanged for handlers that need it
+    }
+
+    @Test
     void unrecognizedPayloadThrows() {
         assertThatThrownBy(() -> NotificationParser.parse("{\"foo\":1}"))
                 .isInstanceOf(OctoValidationException.class);

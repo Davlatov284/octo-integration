@@ -28,4 +28,26 @@ public record TokenCallback(
                 TokenStatus.fromApi(raw),
                 raw);
     }
+
+    /** Masks the PAN and redacts cardholder data — safe for logs (PCI DSS 3.3). */
+    @Override
+    public String toString() {
+        return "TokenCallback[shopTransactionId=" + shopTransactionId
+                + ", pan=" + maskPan(pan)
+                + ", expiry=****"
+                + ", cardHolderName=****"
+                + ", cardToken=" + cardToken
+                + ", status=" + status
+                + ", rawStatus=" + rawStatus + "]";
+    }
+
+    private static String maskPan(String pan) {
+        if (pan == null) {
+            return "null";
+        }
+        if (pan.length() < 10) {
+            return "****";
+        }
+        return pan.substring(0, 6) + "******" + pan.substring(pan.length() - 4);
+    }
 }
