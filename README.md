@@ -220,8 +220,9 @@ OctoWebhookProcessor processor = octo.webhookProcessor(new OctoPaymentHandler() 
 WebhookResponse response = processor.process(rawBody);
 // Write response.status() and response.body() back to OCTO verbatim.
 // e.g. with the JDK HttpServer:
-exchange.sendResponseHeaders(response.status(), response.body().length());
-exchange.getResponseBody().write(response.body().getBytes());
+byte[] body = response.body().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+exchange.sendResponseHeaders(response.status(), body.length == 0 ? -1 : body.length);
+exchange.getResponseBody().write(body);
 ```
 
 `OctoClient` is thread-safe — create one per shop and reuse it.
@@ -603,10 +604,16 @@ String txnId = req.shopTransactionId();   // known BEFORE sending
 try {
     octo.payments().create(req);
 } catch (OctoNetworkException e) {
-    // Don't blindly retry. Ask OCTO whether the payment exists first:
-    PaymentStatusInfo info = octo.payments().status(txnId);   // status() is safe to retry
-    if (info.status() == PaymentStatus.UNKNOWN /* not created */) {
-        octo.payments().create(req);   // safe to re-send with the same txnId
+    // Don't blindly retry. Ask OCTO whether the payment exists first.
+    // Note: OCTO's response for a never-created shop_transaction_id is not
+    // documented — it may be an UNKNOWN status or an OctoApiException.
+    try {
+        PaymentStatusInfo info = octo.payments().status(txnId);   // status() is safe to retry
+        if (info.status() == PaymentStatus.UNKNOWN) {
+            octo.payments().create(req);   // safe to re-send with the same txnId
+        }
+    } catch (OctoApiException notFound) {
+        octo.payments().create(req);       // OCTO reported no such transaction
     }
 }
 ```
