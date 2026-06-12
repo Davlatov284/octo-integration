@@ -2,8 +2,11 @@ package io.github.davlatov284.octo.model;
 
 /** Language of the hosted OCTO payment page. */
 public enum Language {
+    /** English. */
     EN("en"),
+    /** Uzbek. */
     UZ("uz"),
+    /** Russian. */
     RU("ru");
 
     private final String apiValue;

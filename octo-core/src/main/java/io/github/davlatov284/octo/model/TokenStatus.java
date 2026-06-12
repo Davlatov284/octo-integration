@@ -12,6 +12,7 @@ public enum TokenStatus {
     INIT,
     /** Binding failed. */
     FAILED,
+    /** Any status value this library version does not know. */
     UNKNOWN;
 
     /** Lenient mapping from the raw API value; never throws. */

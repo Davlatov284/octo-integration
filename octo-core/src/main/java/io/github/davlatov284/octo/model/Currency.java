@@ -3,7 +3,6 @@ package io.github.davlatov284.octo.model;
 import io.github.davlatov284.octo.exception.OctoValidationException;
 
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * ISO 4217 currency code value type. OCTO documents UZS, USD, RUB as
@@ -11,8 +10,11 @@ import java.util.Objects;
  */
 public final class Currency {
 
+    /** Uzbekistani som (UZS). */
     public static final Currency UZS = new Currency("UZS");
+    /** United States dollar (USD). */
     public static final Currency USD = new Currency("USD");
+    /** Russian ruble (RUB). */
     public static final Currency RUB = new Currency("RUB");
 
     private final String code;
@@ -41,7 +43,7 @@ public final class Currency {
 
     @Override
     public int hashCode() {
-        return Objects.hash(code);
+        return code.hashCode();
     }
 
     @Override

@@ -18,6 +18,10 @@ public enum PaymentStatus {
     SUCCEEDED,
     /** Payment canceled. */
     CANCELED,
+    /** Payment failed (appears in set_accept/two-stage responses; not in the canonical statuses.html list). */
+    FAILED,
+    /** Operation still in progress (two-stage/set_accept contexts; not in the canonical statuses.html list). */
+    PENDING,
     /** Any status value this library version does not know. */
     UNKNOWN;
 
@@ -32,6 +36,8 @@ public enum PaymentStatus {
             case "waiting_for_capture" -> WAITING_FOR_CAPTURE;
             case "succeeded" -> SUCCEEDED;
             case "canceled", "cancelled" -> CANCELED;
+            case "failed" -> FAILED;
+            case "pending" -> PENDING;
             default -> UNKNOWN;
         };
     }

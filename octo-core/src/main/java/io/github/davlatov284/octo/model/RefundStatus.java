@@ -4,9 +4,13 @@ import java.util.Locale;
 
 /** Result status of a refund operation. */
 public enum RefundStatus {
+    /** Refund completed successfully. */
     SUCCEEDED,
+    /** Refund failed. */
     FAILED,
+    /** Refund still being processed. */
     PENDING,
+    /** Any status value this library version does not know. */
     UNKNOWN;
 
     /** Lenient mapping from the raw API value; never throws. */

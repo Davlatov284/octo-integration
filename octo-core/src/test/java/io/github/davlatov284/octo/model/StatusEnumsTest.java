@@ -26,8 +26,15 @@ class StatusEnumsTest {
     }
 
     @Test
+    void paymentStatusMapsNonCanonicalDocumentedValues() {
+        // set_accept / two-stage pages document these even though statuses.html omits them
+        assertThat(PaymentStatus.fromApi("failed")).isEqualTo(PaymentStatus.FAILED);
+        assertThat(PaymentStatus.fromApi("pending")).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
     void paymentStatusNeverThrows() {
-        assertThat(PaymentStatus.fromApi("failed")).isEqualTo(PaymentStatus.UNKNOWN);
+        assertThat(PaymentStatus.fromApi("weird_new_status")).isEqualTo(PaymentStatus.UNKNOWN);
         assertThat(PaymentStatus.fromApi(null)).isEqualTo(PaymentStatus.UNKNOWN);
         assertThat(PaymentStatus.fromApi("")).isEqualTo(PaymentStatus.UNKNOWN);
     }
@@ -79,5 +86,19 @@ class StatusEnumsTest {
     void vatCodes() {
         assertThat(Vat.NONE.code()).isEqualTo(0);
         assertThat(Vat.INCLUDED.code()).isEqualTo(1);
+    }
+
+    @Test
+    void refundAndTokenStatusTolerateEmptyStrings() {
+        assertThat(RefundStatus.fromApi("")).isEqualTo(RefundStatus.UNKNOWN);
+        assertThat(TokenStatus.fromApi("")).isEqualTo(TokenStatus.UNKNOWN);
+    }
+
+    @Test
+    void currencyNormalizesAndBehavesAsValue() {
+        assertThat(Currency.of(" usd ")).isEqualTo(Currency.USD);
+        assertThat(Currency.of("uzs")).isEqualTo(Currency.UZS);
+        assertThat(Currency.of("EUR")).isNotEqualTo(Currency.USD);
+        assertThat(Currency.of("uzs").hashCode()).isEqualTo(Currency.UZS.hashCode());
     }
 }
