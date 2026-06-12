@@ -78,13 +78,22 @@ class OctoHttpTransportTest {
     }
 
     @Test
-    void nonJsonBodyBecomesOctoApiExceptionWithStatus(WireMockRuntimeInfo wm) {
+    void nonJson5xxBecomesOctoNetworkException(WireMockRuntimeInfo wm) {
         stubFor(post("/x").willReturn(aResponse().withStatus(502).withBody("Bad gateway")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), false))
+                .isInstanceOf(OctoNetworkException.class)
+                .hasMessageContaining("502");
+    }
+
+    @Test
+    void nonJson4xxBecomesOctoApiException(WireMockRuntimeInfo wm) {
+        stubFor(post("/x").willReturn(aResponse().withStatus(403).withBody("Forbidden")));
 
         assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), false))
                 .isInstanceOfSatisfying(OctoApiException.class, e -> {
                     assertThat(e.error()).isEqualTo(OctoError.UNKNOWN);
-                    assertThat(e.getMessage()).contains("502");
+                    assertThat(e.getMessage()).contains("403");
                 });
     }
 
@@ -129,5 +138,85 @@ class OctoHttpTransportTest {
         assertThat(OctoJson.longValue(n, "missing")).isNull();
         assertThat(OctoJson.intValue(n, "c")).isEqualTo(12);
         assertThat(OctoJson.boolValue(n, "missing")).isNull();
+    }
+
+    @Test
+    void foreignJson5xxIsNetworkExceptionNotSilentSuccess(WireMockRuntimeInfo wm) {
+        // gateway/LB error: JSON body but NOT an OCTO envelope — must not be treated as success
+        stubFor(post("/refund").willReturn(aResponse().withStatus(503)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"message\":\"Service Unavailable\"}")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/refund", OctoJson.newObject(), true))
+                .isInstanceOf(OctoNetworkException.class);
+    }
+
+    @Test
+    void nonNumericErrorFieldIsNotAnEnvelope(WireMockRuntimeInfo wm) {
+        stubFor(post("/x").willReturn(aResponse().withStatus(502)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"error\":\"Bad Gateway\"}")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), false))
+                .isInstanceOf(OctoNetworkException.class);
+    }
+
+    @Test
+    void okStatusWithForeignJsonFailsLoudly(WireMockRuntimeInfo wm) {
+        stubFor(post("/x").willReturn(okJson("{\"message\":\"oops, no error field\"}")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), false))
+                .isInstanceOf(OctoApiException.class);
+    }
+
+    @Test
+    void genuineErrorEnvelopeOn500IsStillDefinitiveApiError(WireMockRuntimeInfo wm) {
+        stubFor(post("/refund").willReturn(aResponse().withStatus(500)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"error\":22,\"errMessage\":\"Wrong amount to refund.\",\"data\":null}")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/refund", OctoJson.newObject(), true))
+                .isInstanceOfSatisfying(OctoApiException.class,
+                        e -> assertThat(e.error()).isEqualTo(OctoError.WRONG_REFUND_AMOUNT));
+    }
+
+    @Test
+    void successEnvelopeOnFailureStatusIsSuspiciousAndThrows(WireMockRuntimeInfo wm) {
+        stubFor(post("/x").willReturn(aResponse().withStatus(500)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"error\":0,\"data\":{}}")));
+
+        assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), false))
+                .isInstanceOf(OctoNetworkException.class);
+    }
+
+    @Test
+    void requestTimeoutBecomesOctoNetworkException(WireMockRuntimeInfo wm) {
+        stubFor(post("/slow").willReturn(okJson("{\"error\":0,\"data\":{}}").withFixedDelay(2000)));
+        OctoConfig cfg = new OctoConfig(123L, "s3cret", false, wm.getHttpBaseUrl(), null,
+                null, null, null, true, true, Duration.ofSeconds(2), Duration.ofMillis(300));
+
+        assertThatThrownBy(() -> new OctoHttpTransport(cfg).postData("/slow", OctoJson.newObject(), false))
+                .isInstanceOf(OctoNetworkException.class);
+    }
+
+    @Test
+    void secretNeverLeaksIntoExceptionMessages(WireMockRuntimeInfo wm) {
+        stubFor(post("/x").willReturn(aResponse().withStatus(403).withBody("Forbidden")));
+
+        try {
+            transport(wm).postData("/x", OctoJson.newObject(), true);
+        } catch (Exception e) {
+            assertThat(String.valueOf(e.getMessage())).doesNotContain("s3cret");
+        }
+    }
+
+    @Test
+    void decimalToleratesStringEncodedAmounts() {
+        JsonNode n = OctoJson.read("{\"a\":\"1000.50\",\"b\":\"garbage\",\"c\":\"819\"}");
+        assertThat(OctoJson.decimal(n, "a")).isEqualByComparingTo("1000.50");
+        assertThat(OctoJson.decimal(n, "b")).isNull();
+        assertThat(OctoJson.longValue(n, "b")).isNull();   // garbage no longer fabricates 0
+        assertThat(OctoJson.intValue(n, "c")).isEqualTo(819);
     }
 }

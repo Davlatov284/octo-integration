@@ -29,6 +29,7 @@ public final class OctoHttpTransport {
         this.config = config;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(config.connectTimeout())
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
 
@@ -77,23 +78,35 @@ public final class OctoHttpTransport {
     }
 
     private JsonNode checkEnvelope(HttpResponse<String> response, String path) {
-        JsonNode root;
+        int status = response.statusCode();
+        JsonNode root = null;
         try {
             root = OctoJson.read(response.body());
-        } catch (RuntimeException e) {
-            throw new OctoApiException(-1,
-                    "HTTP " + response.statusCode() + " from " + path + ": " + abbreviate(response.body()), "");
+        } catch (RuntimeException ignored) {
+            // not JSON — classified by HTTP status below
         }
-        int error = root.path("error").asInt(0);
-        if (error != 0) {
+        JsonNode errorNode = root == null ? null : root.get("error");
+        boolean octoEnvelope = errorNode != null && errorNode.isNumber();
+        if (octoEnvelope && errorNode.asInt() != 0) {
+            // genuine OCTO error envelope is definitive regardless of HTTP status
             String message = OctoJson.text(root, "errMessage");
             if (message == null) {
                 message = OctoJson.text(root, "errorMessage"); // deprecated duplicate
             }
-            log.debug("OCTO API {} answered error {}: {}", path, error, message);
-            throw new OctoApiException(error, message, root.path("apiMessageForDevelopers").asText(""));
+            log.debug("OCTO API {} answered error {}: {}", path, errorNode.asInt(), message);
+            throw new OctoApiException(errorNode.asInt(), message, root.path("apiMessageForDevelopers").asText(""));
         }
-        return root;
+        if (octoEnvelope && status / 100 == 2) {
+            return root;
+        }
+        // No genuine OCTO envelope (or success envelope on a failure status): classify by HTTP status.
+        String summary = "HTTP " + status + " from " + path + ": " + abbreviate(response.body());
+        if (status / 100 == 5 || status == 429) {
+            // transient upstream failure — request may or may not have reached OCTO; caller must
+            // verify state (payments().status(...)) before retrying
+            throw new OctoNetworkException(summary, null);
+        }
+        throw new OctoApiException(-1, summary, "");
     }
 
     private static String abbreviate(String body) {

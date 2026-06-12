@@ -38,28 +38,52 @@ public final class OctoJson {
         return v.isMissingNode() || v.isNull() ? null : v.asText();
     }
 
-    /** Field as BigDecimal, or null when missing/null/non-numeric. */
+    /** Field as BigDecimal; tolerates string-encoded numbers; null when missing/null/unparseable. */
     public static BigDecimal decimal(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        return v.isNumber() ? v.decimalValue() : null;
+        if (v.isNumber()) {
+            return v.decimalValue();
+        }
+        if (v.isTextual()) {
+            try {
+                return new BigDecimal(v.asText().trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
-    /** Field as Long; tolerates textual numbers ("819"); null when missing/null. */
+    /** Field as Long; tolerates string-encoded numbers ("819"); null when missing/null/unparseable. */
     public static Long longValue(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        if (v.isMissingNode() || v.isNull()) {
-            return null;
+        if (v.isNumber()) {
+            return v.asLong();
         }
-        return v.asLong();
+        if (v.isTextual()) {
+            try {
+                return Long.parseLong(v.asText().trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
-    /** Field as Integer; tolerates textual numbers; null when missing/null. */
+    /** Field as Integer; tolerates string-encoded numbers; null when missing/null/unparseable. */
     public static Integer intValue(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        if (v.isMissingNode() || v.isNull()) {
-            return null;
+        if (v.isNumber()) {
+            return v.asInt();
         }
-        return v.asInt();
+        if (v.isTextual()) {
+            try {
+                return Integer.parseInt(v.asText().trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /** Field as Boolean, or null when missing/null. */
