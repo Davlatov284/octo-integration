@@ -41,10 +41,12 @@ public final class BasketItem {
         return positionDesc;
     }
 
+    /** Quantity of this position. */
     public BigDecimal count() {
         return count;
     }
 
+    /** Unit price (not the line total). */
     public BigDecimal price() {
         return price;
     }
@@ -54,10 +56,12 @@ public final class BasketItem {
         return spic;
     }
 
+    /** Product/service package code (must be pre-registered with OCTO). */
     public String packageCode() {
         return packageCode;
     }
 
+    /** VAT flag serialized as the {@code nds} field. */
     public Vat vat() {
         return vat;
     }
@@ -122,10 +126,15 @@ public final class BasketItem {
             return this;
         }
 
+        /**
+         * @throws io.github.davlatov284.octo.exception.OctoValidationException
+         *         when required fields are missing, amounts are out of range,
+         *         or inn/pinfl are not mutually exclusive
+         */
         public BasketItem build() {
             require(positionDesc != null && !positionDesc.isBlank(), "positionDesc is required");
-            require(count != null, "count is required");
-            require(price != null, "price is required");
+            require(count != null && count.signum() > 0, "count is required and must be > 0");
+            require(price != null && price.signum() >= 0, "price is required and must be >= 0");
             require(packageCode != null && !packageCode.isBlank(), "packageCode is required");
             require(vat != null, "vat is required");
             boolean hasInn = inn != null && !inn.isBlank();

@@ -69,4 +69,24 @@ class BasketItemTest {
     void spicIsOptional() {
         assertThat(valid().spic(null).build().spic()).isNull();
     }
+
+    @Test
+    void rejectsNonPositiveAmounts() {
+        assertThatThrownBy(() -> valid().count(BigDecimal.ZERO).build())
+                .isInstanceOf(OctoValidationException.class).hasMessageContaining("count");
+        assertThatThrownBy(() -> valid().count(new BigDecimal("-1")).build())
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> valid().price(new BigDecimal("-0.01")).build())
+                .isInstanceOf(OctoValidationException.class).hasMessageContaining("price");
+        assertThat(valid().price(BigDecimal.ZERO).build().price()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void blankStringsTreatedAsAbsent() {
+        assertThatThrownBy(() -> valid().positionDesc("   ").build())
+                .isInstanceOf(OctoValidationException.class);
+        // blank inn = absent → pinfl-only is valid
+        BasketItem item = valid().inn("  ").pinfl("30101011234567").build();
+        assertThat(item.pinfl()).isEqualTo("30101011234567");
+    }
 }
