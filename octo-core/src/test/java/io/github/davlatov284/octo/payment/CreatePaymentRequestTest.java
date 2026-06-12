@@ -35,10 +35,11 @@ class CreatePaymentRequestTest {
     }
 
     @Test
-    void optionalFieldsDefaultToNull() {
+    void optionalFieldsDefaultSanely() {
         CreatePaymentRequest r = CreatePaymentRequest.builder()
                 .amount(new BigDecimal("10"), Currency.UZS).description("x").build();
-        assertThat(r.shopTransactionId()).isNull();
+        assertThat(r.shopTransactionId())
+                .matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
         assertThat(r.autoCapture()).isNull();
         assertThat(r.test()).isNull();
         assertThat(r.userId()).isNull();

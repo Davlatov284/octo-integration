@@ -1,5 +1,7 @@
 package io.github.davlatov284.octo.internal;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamWriteFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,13 +17,29 @@ import java.math.BigDecimal;
 public final class OctoJson {
 
     public static final ObjectMapper MAPPER = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN.mappedFeature());
 
     private OctoJson() {
     }
 
     public static ObjectNode newObject() {
         return MAPPER.createObjectNode();
+    }
+
+    /**
+     * Serialize a node using the configured {@link #MAPPER}. Unlike
+     * {@code node.toString()} (which uses Jackson's internal default mapper),
+     * this honours {@code WRITE_BIGDECIMAL_AS_PLAIN}, so BigDecimal amounts go
+     * on the wire as plain decimals (e.g. {@code 10000000}) rather than
+     * scientific notation ({@code 1.0E+7}).
+     */
+    public static String write(JsonNode node) {
+        try {
+            return MAPPER.writeValueAsString(node);
+        } catch (JsonProcessingException e) {
+            throw new OctoValidationException("Failed to serialize request body: " + e.getMessage());
+        }
     }
 
     public static JsonNode read(String json) {

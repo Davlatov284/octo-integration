@@ -141,6 +141,18 @@ class OctoHttpTransportTest {
     }
 
     @Test
+    void bigDecimalsSerializeAsPlainNotation() {
+        ObjectNode n = OctoJson.newObject();
+        n.put("total_sum", java.math.BigDecimal.valueOf(1e7));
+        n.put("price", new java.math.BigDecimal("1E+3"));
+        // OctoJson.write(...) is the actual wire-serialization path used by the
+        // transport; node.toString() bypasses the configured mapper and would
+        // still emit scientific notation, so it must not be used on the wire.
+        assertThat(OctoJson.write(n)).contains("\"total_sum\":10000000").contains("\"price\":1000")
+                .doesNotContain("E+");
+    }
+
+    @Test
     void foreignJson5xxIsNetworkExceptionNotSilentSuccess(WireMockRuntimeInfo wm) {
         // gateway/LB error: JSON body but NOT an OCTO envelope — must not be treated as success
         stubFor(post("/refund").willReturn(aResponse().withStatus(503)

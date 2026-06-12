@@ -3,6 +3,7 @@ package io.github.davlatov284.octo.payment;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.BasketItem;
@@ -11,7 +12,6 @@ import io.github.davlatov284.octo.model.PaymentMethod;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.UUID;
 
 /**
  * Payment lifecycle operations: create, check status, capture/cancel a
@@ -44,8 +44,7 @@ public final class PaymentsApi {
      */
     public Payment create(CreatePaymentRequest r) {
         ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
-        b.put("shop_transaction_id",
-                r.shopTransactionId() != null ? r.shopTransactionId() : UUID.randomUUID().toString());
+        b.put("shop_transaction_id", r.shopTransactionId());
         b.put("auto_capture", r.autoCapture() != null ? r.autoCapture() : config.defaultAutoCapture());
         b.put("test", r.test() != null ? r.test() : config.testMode());
         b.put("init_time", LocalDateTime.now(TASHKENT).format(INIT_TIME));
@@ -85,7 +84,12 @@ public final class PaymentsApi {
             }
         }
         putFirstNonNull(b, "return_url", r.returnUrl(), config.defaultReturnUrl());
-        putFirstNonNull(b, "notify_url", r.notifyUrl(), config.defaultNotifyUrl());
+        String notifyUrl = r.notifyUrl() != null ? r.notifyUrl() : config.defaultNotifyUrl();
+        if (notifyUrl == null || notifyUrl.isBlank()) {
+            throw new OctoValidationException(
+                    "notify_url is required by OCTO: set CreatePaymentRequest.notifyUrl(...) or OctoClient defaultNotifyUrl(...)");
+        }
+        b.put("notify_url", notifyUrl);
         String language = r.language() != null ? r.language().apiValue()
                 : config.language() != null ? config.language().apiValue() : null;
         if (language != null) {

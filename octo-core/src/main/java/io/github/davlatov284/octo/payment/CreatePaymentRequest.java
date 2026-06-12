@@ -55,6 +55,7 @@ public final class CreatePaymentRequest {
         return new Builder();
     }
 
+    /** Never null after build() — auto-generated UUID when not supplied. */
     public String shopTransactionId() {
         return shopTransactionId;
     }
@@ -134,7 +135,13 @@ public final class CreatePaymentRequest {
         private Language language;
         private Integer ttlMinutes;
 
-        /** Your order/transaction ID. Omit to auto-generate a UUID. */
+        /**
+         * Your order/transaction ID — the idempotency/dedup key, also used by
+         * {@code payments().status(...)}. Omit to auto-generate a UUID at
+         * {@code build()} time; read it back via
+         * {@link CreatePaymentRequest#shopTransactionId()} BEFORE sending so a
+         * transient failure can be recovered with a status check.
+         */
         public Builder shopTransactionId(String shopTransactionId) {
             this.shopTransactionId = shopTransactionId;
             return this;
@@ -229,6 +236,9 @@ public final class CreatePaymentRequest {
             if (anyUser && !allUser) {
                 throw new OctoValidationException(
                         "CreatePaymentRequest: user requires all of userId, phone, email (OCTO mandates all three when user_data is sent)");
+            }
+            if (shopTransactionId == null || shopTransactionId.isBlank()) {
+                shopTransactionId = java.util.UUID.randomUUID().toString();
             }
             return new CreatePaymentRequest(this);
         }

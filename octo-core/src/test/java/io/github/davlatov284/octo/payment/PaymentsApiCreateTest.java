@@ -2,6 +2,7 @@ package io.github.davlatov284.octo.payment;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.BasketItem;
@@ -17,6 +18,7 @@ import java.time.Duration;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @WireMockTest
 class PaymentsApiCreateTest {
@@ -140,7 +142,7 @@ class PaymentsApiCreateTest {
     @Test
     void omitsAbsentOptionalFields(WireMockRuntimeInfo wm) {
         OctoConfig bare = new OctoConfig(123L, "s3cret", false, wm.getHttpBaseUrl(), null,
-                null, null, null, true, true, Duration.ofSeconds(5), Duration.ofSeconds(5));
+                null, "https://shop.uz/octo/callback", null, true, true, Duration.ofSeconds(5), Duration.ofSeconds(5));
         PaymentsApi api = new PaymentsApi(new OctoHttpTransport(bare), bare);
         stubFor(post("/prepare_payment").willReturn(okJson(PREPARE_OK)));
 
@@ -152,9 +154,40 @@ class PaymentsApiCreateTest {
                 .withRequestBody(notMatching("(?s).*basket.*"))
                 .withRequestBody(notMatching("(?s).*payment_methods.*"))
                 .withRequestBody(notMatching("(?s).*return_url.*"))
-                .withRequestBody(notMatching("(?s).*notify_url.*"))
                 .withRequestBody(notMatching("(?s).*language.*"))
                 .withRequestBody(notMatching("(?s).*ttl.*"))
+                .withRequestBody(matchingJsonPath("$.notify_url", equalTo("https://shop.uz/octo/callback")))
                 .withRequestBody(matchingJsonPath("$.test", equalTo("false"))));
+    }
+
+    @Test
+    void createWithoutAnyNotifyUrlThrows(WireMockRuntimeInfo wm) {
+        OctoConfig bare = new OctoConfig(123L, "s3cret", false, wm.getHttpBaseUrl(), null,
+                null, null, null, true, true, Duration.ofSeconds(5), Duration.ofSeconds(5));
+        PaymentsApi api = new PaymentsApi(new OctoHttpTransport(bare), bare);
+
+        assertThatThrownBy(() -> api.create(CreatePaymentRequest.builder()
+                .amount(new BigDecimal("10"), Currency.UZS).description("x").build()))
+                .isInstanceOf(OctoValidationException.class)
+                .hasMessageContaining("notify_url");
+    }
+
+    @Test
+    void requestValuesOverrideConfigDefaults(WireMockRuntimeInfo wm) {
+        stubFor(post("/prepare_payment").willReturn(okJson(PREPARE_OK)));
+
+        api(wm).create(CreatePaymentRequest.builder()
+                .amount(new BigDecimal("10"), Currency.UZS).description("x")
+                .test(false)                                  // config testMode=true
+                .language(Language.EN)                        // config language=UZ
+                .returnUrl("https://override/return")         // config has default
+                .notifyUrl("https://override/notify")
+                .build());
+
+        verify(postRequestedFor(urlEqualTo("/prepare_payment"))
+                .withRequestBody(matchingJsonPath("$.test", equalTo("false")))
+                .withRequestBody(matchingJsonPath("$.language", equalTo("en")))
+                .withRequestBody(matchingJsonPath("$.return_url", equalTo("https://override/return")))
+                .withRequestBody(matchingJsonPath("$.notify_url", equalTo("https://override/notify"))));
     }
 }

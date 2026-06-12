@@ -51,7 +51,7 @@ public final class OctoHttpTransport {
         HttpRequest request = HttpRequest.newBuilder(URI.create(config.baseUrl() + path))
                 .timeout(config.requestTimeout())
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .POST(HttpRequest.BodyPublishers.ofString(OctoJson.write(body)))
                 .build();
         return checkEnvelope(send(request), path);
     }
