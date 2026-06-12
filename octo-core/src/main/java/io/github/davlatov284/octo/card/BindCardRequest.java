@@ -99,7 +99,9 @@ public final class BindCardRequest {
          * Merchant transaction ID — the dedup/recovery key. Omit to auto-generate
          * a UUID at {@code build()} time; read it back via
          * {@link BindCardRequest#shopTransactionId()} BEFORE sending so a transient
-         * failure can be reconciled with {@code payments().status(...)}.
+         * failure can be reconciled (via {@code payments().status(...)} or OCTO
+         * support — bind transactions' queryability through the status endpoint
+         * is not explicitly documented by OCTO).
          */
         public Builder shopTransactionId(String shopTransactionId) {
             this.shopTransactionId = shopTransactionId;

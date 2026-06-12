@@ -118,7 +118,7 @@ public final class CardsApi {
         b.put("exp", r.expiry().toApiValue());
         b.put("phone", r.phone());
         b.put("cardHolderName", r.cardHolderName());
-        if (r.cvc2() != null) {
+        if (r.cvc2() != null && !r.cvc2().isBlank()) {
             b.put("cvc2", r.cvc2());
         }
         b.put("method", r.method().apiValue());

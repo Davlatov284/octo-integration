@@ -149,7 +149,9 @@ class CardsApiTokenizationTest {
                 .pan("8600").expiry(CardExpiry.of(26, 2)).phone("998").cardHolderName("X")
                 .method(PaymentMethod.UZCARD).build()))
                 .isInstanceOf(OctoValidationException.class)
-                .hasMessageContaining("return_url");
+                .hasMessageContaining("return_url")
+                .hasMessageContaining("returnUrl")
+                .hasMessageContaining("defaultReturnUrl");
     }
 
     @Test
@@ -182,9 +184,11 @@ class CardsApiTokenizationTest {
 
         api(wm).bind(BindCardRequest.builder()
                 .pan("8600313260861293").expiry(CardExpiry.of(26, 2)).phone("998901234567")
-                .cardHolderName("X").method(PaymentMethod.UZCARD).returnUrl("https://r").build());
+                .cardHolderName("X").method(PaymentMethod.UZCARD).returnUrl("https://r")
+                .cvc2("  ") // blank == absent for bind
+                .build());
 
         verify(postRequestedFor(urlEqualTo("/bind_card"))
-                .withRequestBody(notMatching("(?s).*cvc2.*")));
+                .withRequestBody(notMatching("(?s).*\"cvc2\".*")));
     }
 }
