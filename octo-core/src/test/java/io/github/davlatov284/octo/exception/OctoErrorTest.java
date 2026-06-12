@@ -27,5 +27,6 @@ class OctoErrorTest {
     @Test
     void exposesNumericCode() {
         assertThat(OctoError.WRONG_SECRET.code()).isEqualTo(2);
+        assertThat(OctoError.UNKNOWN.code()).isEqualTo(-1);
     }
 }

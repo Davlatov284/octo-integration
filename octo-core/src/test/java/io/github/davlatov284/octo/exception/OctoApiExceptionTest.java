@@ -21,6 +21,8 @@ class OctoApiExceptionTest {
         OctoApiException e = new OctoApiException(77, null, null);
         assertThat(e.error()).isEqualTo(OctoError.UNKNOWN);
         assertThat(e.errMessage()).isNull();
+        assertThat(e.apiMessageForDevelopers()).isNull();
+        assertThat(e.getMessage()).doesNotContain("null");
         assertThat(e.getMessage()).contains("77");
     }
 
