@@ -9,6 +9,8 @@ import io.github.davlatov284.octo.internal.OctoJson;
 import io.github.davlatov284.octo.model.CardExpiry;
 import io.github.davlatov284.octo.model.PaymentMethod;
 
+import java.util.UUID;
+
 /**
  * Host-to-host card operations (PCI DSS required for raw card data) and card
  * tokenization.
@@ -101,6 +103,69 @@ public final class CardsApi {
         b.put("paymentId", paymentId);
         JsonNode data = transport.postData("/check_pan", b, false);
         return OtpInfo.fromJson(data);
+    }
+
+    /**
+     * Starts card tokenization (POST /bind_card). Humo/Uzcard: continue with
+     * {@link #verificationInfo} + {@link #confirmBindOtp}. Visa/MasterCard: the
+     * customer completes 3-D Secure at {@code CardBinding.payUrl()} instead.
+     */
+    public CardBinding bind(BindCardRequest r) {
+        if (r == null) {
+            throw new OctoValidationException("request must not be null");
+        }
+        ObjectNode b = OctoJson.newObject();
+        b.put("shop_transaction_id",
+                r.shopTransactionId() != null ? r.shopTransactionId() : UUID.randomUUID().toString());
+        b.put("pan", r.pan());
+        b.put("exp", r.expiry().toApiValue());
+        b.put("phone", r.phone());
+        b.put("cardHolderName", r.cardHolderName());
+        if (r.cvc2() != null) {
+            b.put("cvc2", r.cvc2());
+        }
+        b.put("method", r.method().apiValue());
+        String returnUrl = r.returnUrl() != null ? r.returnUrl() : config.defaultReturnUrl();
+        if (returnUrl != null) {
+            b.put("return_url", returnUrl);
+        }
+        String notifyUrl = r.notifyUrl() != null ? r.notifyUrl() : config.defaultNotifyUrl();
+        if (notifyUrl != null) {
+            b.put("notify_url", notifyUrl);
+        }
+        String bindNotifyUrl = r.bindNotifyUrl() != null ? r.bindNotifyUrl() : config.defaultNotifyUrl();
+        if (bindNotifyUrl != null) {
+            b.put("bind_notify_url", bindNotifyUrl);
+        }
+        JsonNode data = transport.postData("/bind_card", b, true);
+        return CardBinding.fromJson(data);
+    }
+
+    /**
+     * Confirms the tokenization OTP (POST /bind_card/check_sms_key). Note the
+     * API quirk: this endpoint identifies the transaction by {@code paymentUUID}
+     * (string), unlike the payment flow's numeric {@code paymentId}.
+     */
+    public CardBinding confirmBindOtp(String paymentUuid, long verifyId, String smsKey) {
+        requireNonBlank(paymentUuid, "paymentUuid");
+        requireNonBlank(smsKey, "smsKey");
+        ObjectNode b = OctoJson.newObject();
+        b.put("smsKey", smsKey);
+        b.put("paymentUUID", paymentUuid);
+        b.put("verifyId", verifyId);
+        JsonNode data = transport.postData("/bind_card/check_sms_key", b, true);
+        return CardBinding.fromJson(data);
+    }
+
+    /**
+     * Revokes a card token (POST /block_card_token). Throws
+     * {@code OctoApiException} on failure; returns normally when blocked.
+     */
+    public void blockToken(String cardToken) {
+        requireNonBlank(cardToken, "cardToken");
+        ObjectNode b = OctoJson.newObject();
+        b.put("card_token", cardToken);
+        transport.postRoot("/block_card_token", b, true); // top-level status quirk; error check is enough
     }
 
     private static void requireNonBlank(String value, String name) {
