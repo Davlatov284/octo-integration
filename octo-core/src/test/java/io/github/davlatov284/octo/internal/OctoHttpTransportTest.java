@@ -204,11 +204,8 @@ class OctoHttpTransportTest {
     void secretNeverLeaksIntoExceptionMessages(WireMockRuntimeInfo wm) {
         stubFor(post("/x").willReturn(aResponse().withStatus(403).withBody("Forbidden")));
 
-        try {
-            transport(wm).postData("/x", OctoJson.newObject(), true);
-        } catch (Exception e) {
-            assertThat(String.valueOf(e.getMessage())).doesNotContain("s3cret");
-        }
+        assertThatThrownBy(() -> transport(wm).postData("/x", OctoJson.newObject(), true))
+                .satisfies(e -> assertThat(String.valueOf(e.getMessage())).doesNotContain("s3cret"));
     }
 
     @Test

@@ -101,7 +101,7 @@ public final class OctoHttpTransport {
         }
         // No genuine OCTO envelope (or success envelope on a failure status): classify by HTTP status.
         String summary = "HTTP " + status + " from " + path + ": " + abbreviate(response.body());
-        if (status / 100 == 5 || status == 429) {
+        if (status / 100 == 5 || status == 429 || status == 408) {
             // transient upstream failure — request may or may not have reached OCTO; caller must
             // verify state (payments().status(...)) before retrying
             throw new OctoNetworkException(summary, null);

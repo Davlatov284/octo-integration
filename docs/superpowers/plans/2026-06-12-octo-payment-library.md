@@ -6327,5 +6327,13 @@ git tag v0.1.0
 - **Known doc ambiguities** are encoded as code comments + README FAQ (sha1 formula, hold expiry, exp format). Do not "fix" them silently; they're deliberate.
 - **No Lombok anywhere** — plain Java, records where possible.
 - WireMock must be the `org.wiremock:wiremock-jetty12` artifact (Boot 3.4 BOM pins Jetty 12; the default `wiremock` artifact requires Jetty 11 and fails with "no suitable HttpServerFactory"). Applied in Task 6.
+
+## Deviation log (review-driven changes that supersede the verbatim blocks above)
+
+1. **Transport envelope classification (Task 6 review, commit 60a9c8d):** `checkEnvelope` is HTTP-status-aware. Only a body with NUMERIC `error` counts as an OCTO envelope. Genuine non-zero error envelope → OctoApiException regardless of HTTP status. Foreign JSON / non-JSON / success-envelope-on-failure-status → classified by status: 5xx/429 → OctoNetworkException (transient; verify state before retry), other non-2xx (and 2xx-foreign-JSON) → OctoApiException(-1). Client uses `Redirect.NEVER`. Transport test = 18 tests.
+2. **OctoJson numeric helpers (same commit):** decimal/longValue/intValue tolerate string-encoded numbers; unparseable text → null (never fabricate 0).
+3. **PaymentStatus (Task 3 review, commit 5e5284b):** FAILED + PENDING constants added (set_accept/two-stage docs); blocks above already updated.
+4. **CardExpiry (Task 4 review, commit 09f9506):** Locale.ROOT serialization; blocks updated.
+5. **BasketItem (Task 5 review, commit fee6641):** count>0, price>=0 guards; blocks updated.
 - `NotificationParserTest`'s fixtures are reused by `OctoWebhookProcessorTest` — keep them package-visible `static final`.
 
