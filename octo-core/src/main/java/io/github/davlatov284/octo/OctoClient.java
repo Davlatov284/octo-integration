@@ -2,6 +2,7 @@ package io.github.davlatov284.octo;
 
 import io.github.davlatov284.octo.card.CardsApi;
 import io.github.davlatov284.octo.exception.OctoValidationException;
+import io.github.davlatov284.octo.fiscal.FiscalApi;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.Language;
@@ -34,12 +35,14 @@ public final class OctoClient {
     private final OctoHttpTransport transport;
     private final PaymentsApi payments;
     private final CardsApi cards;
+    private final FiscalApi fiscal;
 
     private OctoClient(OctoConfig config) {
         this.config = config;
         this.transport = new OctoHttpTransport(config);
         this.payments = new PaymentsApi(transport, config);
         this.cards = new CardsApi(transport, config);
+        this.fiscal = new FiscalApi(transport, config);
     }
 
     public static Builder builder() {
@@ -54,6 +57,11 @@ public final class OctoClient {
     /** Host-to-host card payments, OTP chain, tokenization (PCI DSS flows). */
     public CardsApi cards() {
         return cards;
+    }
+
+    /** Fiscal (OFD) receipt data. */
+    public FiscalApi fiscal() {
+        return fiscal;
     }
 
     /** Resolved configuration (internal type — accessor mainly for the starter and webhook processor). */
