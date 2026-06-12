@@ -7,6 +7,8 @@ import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.Language;
 import io.github.davlatov284.octo.payment.PaymentsApi;
+import io.github.davlatov284.octo.webhook.OctoPaymentHandler;
+import io.github.davlatov284.octo.webhook.OctoWebhookProcessor;
 
 import java.time.Duration;
 
@@ -62,6 +64,14 @@ public final class OctoClient {
     /** Fiscal (OFD) receipt data. */
     public FiscalApi fiscal() {
         return fiscal;
+    }
+
+    /**
+     * Creates a webhook processor bound to this client. Status re-verification
+     * follows {@code verifyStatusOnNotification} from the builder.
+     */
+    public OctoWebhookProcessor webhookProcessor(OctoPaymentHandler handler) {
+        return new OctoWebhookProcessor(this, handler, config.verifyStatusOnNotification());
     }
 
     /** Resolved configuration (internal type — accessor mainly for the starter and webhook processor). */
