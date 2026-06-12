@@ -190,7 +190,7 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
 
     <scm>
         <connection>scm:git:git://github.com/davlatov284/octo-integration.git</connection>
-        <developerConnection>scm:git:ssh://github.com:davlatov284/octo-integration.git</developerConnection>
+        <developerConnection>scm:git:ssh://git@github.com/davlatov284/octo-integration.git</developerConnection>
         <tag>HEAD</tag>
         <url>https://github.com/davlatov284/octo-integration</url>
     </scm>
