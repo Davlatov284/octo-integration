@@ -204,6 +204,36 @@ class OctoWebhookProcessorTest {
         assertThat(h.succeeded).isNotNull(); // payload status used
     }
 
+    @Test
+    void unauthenticatableNotificationIs403(WireMockRuntimeInfo wm) {
+        // no key + verify-on (DEFAULT config) + forged notification with shop_transaction_id omitted
+        RecordingHandler h = new RecordingHandler();
+        String forged = """
+                {"octo_payment_UUID":"4556a13e-f763-4b91-9387-92395fd51ccf","status":"succeeded",
+                 "signature":"DEADBEEF","hash_key":"x","currency":"UZS","card_vendor":"Visa"}""";
+
+        WebhookResponse r = client(wm, null, true).webhookProcessor(h).process(forged);
+
+        assertThat(r.status()).isEqualTo(403);
+        assertThat(h.succeeded).isNull();
+        assertThat(h.changed).isNull();
+    }
+
+    @Test
+    void signedNotificationWithoutTransactionIdDispatches(WireMockRuntimeInfo wm) throws Exception {
+        // good signature + no shop_transaction_id + verify-on → authenticated by signature, dispatched
+        RecordingHandler h = new RecordingHandler();
+        String sig = sha1("my-key" + "4556a13e-f763-4b91-9387-92395fd51ccf" + "succeeded");
+        String body = """
+                {"octo_payment_UUID":"4556a13e-f763-4b91-9387-92395fd51ccf","status":"succeeded",
+                 "signature":"%s","hash_key":"x","currency":"UZS","card_vendor":"Visa"}""".formatted(sig);
+
+        WebhookResponse r = client(wm, "my-key", true).webhookProcessor(h).process(body);
+
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(h.succeeded).isNotNull();
+    }
+
     // --- error paths ---
 
     @Test

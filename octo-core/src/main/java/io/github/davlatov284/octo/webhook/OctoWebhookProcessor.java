@@ -102,22 +102,34 @@ public final class OctoWebhookProcessor {
 
     private WebhookResponse handleStatus(StatusNotification n) {
         String key = client.config().notificationKey();
-        if (key != null && !key.isBlank() && !SignatureVerifier.verify(n, key)) {
-            log.warn("Status notification for {} rejected: bad signature", n.paymentUuid());
-            return new WebhookResponse(403, "{\"error\":\"invalid signature\"}");
+        boolean signatureVerified = false;
+        if (key != null && !key.isBlank()) {
+            if (!SignatureVerifier.verify(n, key)) {
+                log.warn("Status notification for {} rejected: bad signature", n.paymentUuid());
+                return new WebhookResponse(403, "{\"error\":\"invalid signature\"}");
+            }
+            signatureVerified = true;
         }
         PaymentStatus effective = n.status();
-        if (verifyStatusOnNotification && n.shopTransactionId() != null) {
-            try {
-                PaymentStatusInfo info = client.payments().status(n.shopTransactionId());
-                if (info.status() != n.status()) {
-                    log.warn("Status mismatch for {}: notification says {}, API says {} — using API value",
-                            n.paymentUuid(), n.rawStatus(), info.rawStatus());
+        if (verifyStatusOnNotification) {
+            if (n.shopTransactionId() != null) {
+                try {
+                    PaymentStatusInfo info = client.payments().status(n.shopTransactionId());
+                    if (info.status() != n.status()) {
+                        log.warn("Status mismatch for {}: notification says {}, API says {} — using API value",
+                                n.paymentUuid(), n.rawStatus(), info.rawStatus());
+                    }
+                    effective = info.status();
+                } catch (OctoException e) {
+                    log.warn("Could not re-verify status for {} ({}); using payload status",
+                            n.paymentUuid(), e.getMessage());
                 }
-                effective = info.status();
-            } catch (OctoException e) {
-                log.warn("Could not re-verify status for {} ({}); using payload status",
-                        n.paymentUuid(), e.getMessage());
+            } else if (!signatureVerified) {
+                // No signature AND nothing to re-check against the API: this notification
+                // cannot be authenticated at all — reject rather than trust a forgeable status.
+                log.warn("Status notification for {} rejected: no shop_transaction_id to re-verify and no "
+                        + "notificationKey configured — unauthenticatable", n.paymentUuid());
+                return new WebhookResponse(403, "{\"error\":\"unauthenticatable notification\"}");
             }
         }
         PaymentEvent event = new PaymentEvent(n, effective);
