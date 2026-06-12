@@ -42,7 +42,12 @@ public interface OctoPaymentHandler {
         return CaptureDecision.capture();
     }
 
-    /** Card tokenization succeeded — persist {@code event.cardToken()} here. */
+    /**
+     * Card tokenization succeeded — persist {@code event.cardToken()} here.
+     * <p><strong>Security:</strong> OCTO does not sign or authenticate token
+     * callbacks. Before trusting the token, match {@code event.callback().shopTransactionId()}
+     * against a binding YOU initiated (e.g. a pending bind record in your database).
+     */
     default void onCardBound(CardBoundEvent event) {
     }
 

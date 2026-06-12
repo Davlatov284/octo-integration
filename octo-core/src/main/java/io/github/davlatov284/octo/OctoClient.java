@@ -142,7 +142,9 @@ public final class OctoClient {
 
         /**
          * The {@code unique_key} issued by the OCTO technical team. When set,
-         * status-notification signatures are verified (sha1).
+         * status-notification signatures are verified (sha1). Without a key,
+         * signature verification is skipped — the API status re-check is then your
+         * only protection against forged notifications.
          */
         public Builder notificationKey(String notificationKey) {
             this.notificationKey = notificationKey;
@@ -158,7 +160,8 @@ public final class OctoClient {
         /**
          * When true (default) the webhook processor re-checks the payment status
          * via the API before dispatching a status notification — recommended by
-         * the OCTO docs.
+         * the OCTO docs. Disabling this while no notificationKey is set leaves
+         * status notifications completely unauthenticated.
          */
         public Builder verifyStatusOnNotification(boolean verifyStatusOnNotification) {
             this.verifyStatusOnNotification = verifyStatusOnNotification;

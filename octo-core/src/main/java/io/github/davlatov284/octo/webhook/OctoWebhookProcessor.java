@@ -18,6 +18,11 @@ import org.slf4j.LoggerFactory;
  * URL), capture-callback authentication (echoed secret), optional signature
  * verification, optional API status re-check, dispatch to your
  * {@link OctoPaymentHandler}, and the correct response shape per callback type.
+ *
+ * <p><strong>Security:</strong> status notifications are authenticated only by the
+ * sha1 signature (requires {@code notificationKey}) and/or the API status re-check
+ * ({@code verifyStatusOnNotification}, on by default). Disabling both leaves status
+ * callbacks unauthenticated — never do that in production.
  */
 public final class OctoWebhookProcessor {
 
@@ -32,6 +37,13 @@ public final class OctoWebhookProcessor {
         this.client = client;
         this.handler = handler;
         this.verifyStatusOnNotification = verifyStatusOnNotification;
+        String key = client.config().notificationKey();
+        if ((key == null || key.isBlank()) && !verifyStatusOnNotification) {
+            log.warn("OCTO webhook processor configured with NO notificationKey and status re-verification "
+                    + "DISABLED — status notifications are UNAUTHENTICATED; an attacker who can reach the "
+                    + "webhook can forge a 'succeeded' payment. Configure a notificationKey or re-enable "
+                    + "verifyStatusOnNotification.");
+        }
     }
 
     /** Processes a raw callback body and returns the HTTP answer to write. */
@@ -56,7 +68,7 @@ public final class OctoWebhookProcessor {
     }
 
     private WebhookResponse handleCapture(CaptureCallback c) {
-        if (c.octoSecret() == null || !c.octoSecret().equals(client.config().secret())) {
+        if (c.octoSecret() == null || !constantTimeEquals(c.octoSecret(), client.config().secret())) {
             log.warn("Capture callback for {} rejected: echoed secret mismatch", c.paymentUuid());
             return new WebhookResponse(403, "{\"error\":\"invalid secret\"}");
         }
@@ -117,5 +129,11 @@ public final class OctoWebhookProcessor {
         }
         // merchant response for status notifications is undocumented; plain 200 acknowledges
         return new WebhookResponse(200, "");
+    }
+
+    private static boolean constantTimeEquals(String a, String b) {
+        return java.security.MessageDigest.isEqual(
+                a.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                b.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 }

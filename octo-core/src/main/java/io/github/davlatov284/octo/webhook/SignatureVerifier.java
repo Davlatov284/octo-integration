@@ -31,7 +31,9 @@ public final class SignatureVerifier {
         }
         String input = notificationKey + notification.paymentUuid() + notification.rawStatus();
         String expected = sha1Hex(input);
-        return expected.equalsIgnoreCase(notification.signature());
+        return java.security.MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                notification.signature().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 
     private static String sha1Hex(String input) {

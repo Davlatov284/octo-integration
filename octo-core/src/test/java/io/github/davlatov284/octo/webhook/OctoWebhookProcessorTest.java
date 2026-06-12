@@ -213,6 +213,12 @@ class OctoWebhookProcessorTest {
     }
 
     @Test
+    void emptyBodyIs400(WireMockRuntimeInfo wm) {
+        assertThat(client(wm, null, false).webhookProcessor(new RecordingHandler()).process("").status()).isEqualTo(400);
+        assertThat(client(wm, null, false).webhookProcessor(new RecordingHandler()).process("   ").status()).isEqualTo(400);
+    }
+
+    @Test
     void handlerExceptionIs500(WireMockRuntimeInfo wm) {
         RecordingHandler h = new RecordingHandler();
         h.toThrow = new IllegalStateException("merchant bug");
