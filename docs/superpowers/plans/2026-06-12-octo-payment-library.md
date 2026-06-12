@@ -239,8 +239,9 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
                 <version>${assertj.version}</version>
             </dependency>
             <dependency>
+                <!-- jetty12 flavor: Boot 3.4 BOM pins Jetty 12; plain 'wiremock' needs Jetty 11 -->
                 <groupId>org.wiremock</groupId>
-                <artifactId>wiremock</artifactId>
+                <artifactId>wiremock-jetty12</artifactId>
                 <version>${wiremock.version}</version>
             </dependency>
             <dependency>
@@ -391,7 +392,7 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
         </dependency>
         <dependency>
             <groupId>org.wiremock</groupId>
-            <artifactId>wiremock</artifactId>
+            <artifactId>wiremock-jetty12</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -6325,6 +6326,6 @@ git tag v0.1.0
 - **Publishing to Maven Central** is NOT part of this plan (needs the user's GPG key + Sonatype token): `mvn clean deploy -P release` when the user is ready. The parent pom is already configured.
 - **Known doc ambiguities** are encoded as code comments + README FAQ (sha1 formula, hold expiry, exp format). Do not "fix" them silently; they're deliberate.
 - **No Lombok anywhere** — plain Java, records where possible.
-- If WireMock 3.10.0 has issues on JDK 21, any 3.9+ works; adjust `wiremock.version` in the parent pom.
+- WireMock must be the `org.wiremock:wiremock-jetty12` artifact (Boot 3.4 BOM pins Jetty 12; the default `wiremock` artifact requires Jetty 11 and fails with "no suitable HttpServerFactory"). Applied in Task 6.
 - `NotificationParserTest`'s fixtures are reused by `OctoWebhookProcessorTest` — keep them package-visible `static final`.
 
