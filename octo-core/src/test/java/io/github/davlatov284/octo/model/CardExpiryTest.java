@@ -32,4 +32,19 @@ class CardExpiryTest {
         assertThatThrownBy(() -> CardExpiry.of(-1, 5)).isInstanceOf(OctoValidationException.class);
         assertThatThrownBy(() -> CardExpiry.of(100, 5)).isInstanceOf(OctoValidationException.class);
     }
+
+    @Test
+    void canonicalConstructorValidatesDirectly() {
+        assertThatThrownBy(() -> new CardExpiry(150, 5)).isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> new CardExpiry(-1, 5)).isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> new CardExpiry(26, 13)).isInstanceOf(OctoValidationException.class);
+    }
+
+    @Test
+    void fourDigitYearBoundaries() {
+        assertThat(CardExpiry.of(2000, 1).toApiValue()).isEqualTo("0001");
+        assertThat(CardExpiry.of(2099, 12).toApiValue()).isEqualTo("9912");
+        assertThatThrownBy(() -> CardExpiry.of(2100, 1)).isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> CardExpiry.of(1999, 12)).isInstanceOf(OctoValidationException.class);
+    }
 }
