@@ -113,12 +113,13 @@ Library auto-fills: `octo_shop_id`, `octo_secret`, `init_time` (now, `yyyy-MM-dd
   - `CaptureDecision onCaptureRequired(CaptureEvent)` — default `CaptureDecision.capture()`; MUST be idempotent (OCTO re-sends until answered) — documented prominently
   - `void onCardBound(CardBoundEvent)` / `void onCardBindFailed(CardBoundEvent)`
 - `CaptureDecision.capture()` / `.capture(BigDecimal finalAmount)` / `.cancel()`.
+- Responses per callback type: CaptureCallback → 200 + `{"accept_status": ..., "final_amount": ...}` from the handler's `CaptureDecision`; TokenCallback → 200 + `{"status": "success"}`; StatusNotification → 200 empty body (merchant response undocumented by OCTO — plain 200 is the safe acknowledgment).
 - Handler exceptions: processor catches, logs, returns 500 (OCTO will retry capture callbacks; token callbacks retry 3×).
 
 ### 4.6 Error handling
 
 - `OctoApiException`: `errorCode()` int, `error()` → `OctoError` enum (`WRONG_SECRET(2)`, `DATA_FORMAT(1)`, `INTERNAL(4)`, `TOKEN_NOT_FOUND(5)`, `TOKEN_NOT_ACTIVE(6)`, `SMS_RESEND_LIMIT(17)`, `TOKEN_EXISTS(20)`, `WRONG_REFUND_AMOUNT(22)`, `UNKNOWN(-1)`), `errMessage()`, `apiMessageForDevelopers()`. Prefers `errMessage`, falls back to deprecated `errorMessage`.
-- `model/DeclineReason` enum: Humo 100–130 + Uzcard 9/10/11/12/15/500/702 processor decline tables (spec §12) with vendor + human description; surfaced where the API returns them.
+- `model/DeclineReason` enum: Humo 100–130 + Uzcard 9/10/11/12/15/500/702 processor decline tables (spec §12) with vendor + human description. Utility lookup `DeclineReason.fromCode(CardVendor, int)` — OCTO surfaces these codes inside `errMessage`/processing fields, so this is a developer-facing decoder, not auto-wired into exceptions.
 - `OctoNetworkException`: wraps IO/timeout. NO automatic retry on any mutation (double-charge risk) — documented; status() is safe to retry manually.
 - `OctoValidationException`: thrown before HTTP for missing required fields, bad expiry format, negative amounts.
 - HTTP != 2xx with non-JSON body → `OctoApiException` with `UNKNOWN` and raw body in message (covers the 403 fiscal pre-registration case).
