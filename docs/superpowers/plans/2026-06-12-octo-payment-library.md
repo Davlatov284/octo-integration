@@ -673,7 +673,7 @@ public final class OctoApiException extends OctoException {
         return OctoError.fromCode(errorCode);
     }
 
-    /** Human-readable error text from the API ({@code errMessage}, falling back to deprecated {@code errorMessage}). */
+    /** Human-readable error text from the API ({@code errMessage}). May be null. */
     public String errMessage() {
         return errMessage;
     }
