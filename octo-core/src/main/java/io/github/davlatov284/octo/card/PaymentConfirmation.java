@@ -14,6 +14,9 @@ import java.math.BigDecimal;
  *
  * <p>{@code id} may be null when OCTO omits it — callers must check before
  * feeding it into the OTP chain ({@code confirmOtp(paymentId, ...)}).
+ *
+ * @param id          OCTO payment id; may be null when OCTO omits it — check before the OTP chain
+ * @param redirectUrl may be null; for Visa/MasterCard this is the 3-D Secure page the customer must complete
  */
 public record PaymentConfirmation(
         Long id,
@@ -22,7 +25,6 @@ public record PaymentConfirmation(
         String rawStatus,
         BigDecimal totalSum,
         String currency,
-        /** May be null; for Visa/MasterCard this is the 3-D Secure page the customer must complete. */
         String redirectUrl,
         BigDecimal fee,
         BigDecimal transferSum,

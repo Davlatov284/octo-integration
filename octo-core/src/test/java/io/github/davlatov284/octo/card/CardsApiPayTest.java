@@ -176,6 +176,8 @@ class CardsApiPayTest {
                 .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
         assertThatThrownBy(() -> api(wm).payWithCard("", null))
                 .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).payWithCard(UUID_, null))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
     }
 
     @Test
