@@ -2139,7 +2139,7 @@ class PaymentsApiCreateTest {
                 .withRequestBody(matchingJsonPath("$.user_data.user_id", equalTo("Elbek")))
                 .withRequestBody(matchingJsonPath("$.user_data.phone", equalTo("998901234567")))
                 .withRequestBody(matchingJsonPath("$.user_data.email", equalTo("client@mail.com")))
-                .withRequestBody(matchingJsonPath("$.total_sum", equalTo("1000.00")))
+                .withRequestBody(matchingJsonPath("$.total_sum", equalTo("1000.0"))) // Jayway JsonPath parses numbers as Double — trailing zero lost in assertion (wire value stays 1000.00)
                 .withRequestBody(matchingJsonPath("$.currency", equalTo("UZS")))
                 .withRequestBody(matchingJsonPath("$.description", equalTo("TEST_PAYMENT")))
                 .withRequestBody(matchingJsonPath("$.payment_methods[0].method", equalTo("bank_card")))
@@ -6335,5 +6335,6 @@ git tag v0.1.0
 3. **PaymentStatus (Task 3 review, commit 5e5284b):** FAILED + PENDING constants added (set_accept/two-stage docs); blocks above already updated.
 4. **CardExpiry (Task 4 review, commit 09f9506):** Locale.ROOT serialization; blocks updated.
 5. **BasketItem (Task 5 review, commit fee6641):** count>0, price>=0 guards; blocks updated.
+6. **Payment creation (Task 7 review, commit 6f4848f):** (a) OctoJson.MAPPER enables StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN and transport serializes via new `OctoJson.write(JsonNode)` — `ObjectNode.toString()` ignores mapper features, so amounts like 1e7 would hit the wire as `1.0E+7`; (b) shop_transaction_id auto-UUID minted in CreatePaymentRequest.build() (readable BEFORE send → crash-safe status() recovery), not in create(); (c) notify_url required: create() throws OctoValidationException when neither request nor defaultNotifyUrl set (OCTO spec marks it required). Tests updated accordingly (PaymentsApiCreateTest 7 tests).
 - `NotificationParserTest`'s fixtures are reused by `OctoWebhookProcessorTest` — keep them package-visible `static final`.
 
