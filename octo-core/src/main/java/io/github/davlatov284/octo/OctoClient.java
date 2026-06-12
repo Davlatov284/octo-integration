@@ -1,5 +1,6 @@
 package io.github.davlatov284.octo;
 
+import io.github.davlatov284.octo.card.CardsApi;
 import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
@@ -32,11 +33,13 @@ public final class OctoClient {
     private final OctoConfig config;
     private final OctoHttpTransport transport;
     private final PaymentsApi payments;
+    private final CardsApi cards;
 
     private OctoClient(OctoConfig config) {
         this.config = config;
         this.transport = new OctoHttpTransport(config);
         this.payments = new PaymentsApi(transport, config);
+        this.cards = new CardsApi(transport, config);
     }
 
     public static Builder builder() {
@@ -46,6 +49,11 @@ public final class OctoClient {
     /** Payment lifecycle: create, status, capture, cancel, refund. */
     public PaymentsApi payments() {
         return payments;
+    }
+
+    /** Host-to-host card payments, OTP chain, tokenization (PCI DSS flows). */
+    public CardsApi cards() {
+        return cards;
     }
 
     /** Resolved configuration (internal type — accessor mainly for the starter and webhook processor). */
