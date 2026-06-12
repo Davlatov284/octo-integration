@@ -173,10 +173,12 @@ octo:
 
 ## 7. Documentation deliverables
 
-1. `README.md` (root) — Click-README style, beginner English: what OCTO is, both flows diagrammed in words, install (Central coordinates), application.yml table, recipes (hosted one-stage, two-stage capture, refund, status, tokenization, host-to-host with OTP), webhook handler example, error table, FAQ.
-2. Javadoc — every public type/method; flow walkthroughs on `PaymentsApi`/`CardsApi` class docs.
-3. `MEDIUM_POST.md` — publishable: hook (payment integration pain in UZ), what OCTO is, before/after code comparison, walkthrough of a real integration, what the library handles invisibly (table), link to GitHub/Central.
-4. `docs/api/octo-api-spec.md` — already written (research artifact, kept in repo for maintainers).
+Languages (user decision 2026-06-12): README bilingual — `README.md` English + `README.uz.md` Uzbek (same content, cross-linked at top); Medium post Uzbek; Javadoc English.
+
+1. `README.md` (root, English) + `README.uz.md` (Uzbek mirror) — Click-README style, beginner-friendly: what OCTO is, both flows diagrammed in words, install (Central coordinates), application.yml table, recipes (hosted one-stage, two-stage capture, refund, status, tokenization, host-to-host with OTP), webhook handler example, error table, FAQ. Language switcher links at top of both files.
+2. Javadoc (English) — every public type/method; flow walkthroughs on `PaymentsApi`/`CardsApi` class docs.
+3. `MEDIUM_POST.md` (Uzbek) — publishable: hook (O'zbekistonda to'lov integratsiyasi muammolari), what OCTO is, before/after code comparison, walkthrough of a real integration, what the library handles invisibly (table), link to GitHub/Central. Code snippets and identifiers stay English.
+4. `docs/api/octo-api-spec.md` (English) — already written (research artifact, kept in repo for maintainers).
 
 ## 8. API quirks the library absorbs (from spec §11)
 
