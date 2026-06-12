@@ -1568,8 +1568,8 @@ public final class BasketItem {
 
         public BasketItem build() {
             require(positionDesc != null && !positionDesc.isBlank(), "positionDesc is required");
-            require(count != null, "count is required");
-            require(price != null, "price is required");
+            require(count != null && count.signum() > 0, "count is required and must be > 0");
+            require(price != null && price.signum() >= 0, "price is required and must be >= 0");
             require(packageCode != null && !packageCode.isBlank(), "packageCode is required");
             require(vat != null, "vat is required");
             boolean hasInn = inn != null && !inn.isBlank();
