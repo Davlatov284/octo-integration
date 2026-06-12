@@ -112,14 +112,21 @@ public final class OctoWebhookProcessor {
         }
         PaymentStatus effective = n.status();
         if (verifyStatusOnNotification) {
-            if (n.shopTransactionId() != null) {
+            String txn = n.shopTransactionId();
+            if (txn != null && !txn.isBlank()) {
                 try {
-                    PaymentStatusInfo info = client.payments().status(n.shopTransactionId());
+                    PaymentStatusInfo info = client.payments().status(txn);
                     if (info.status() != n.status()) {
                         log.warn("Status mismatch for {}: notification says {}, API says {} — using API value",
                                 n.paymentUuid(), n.rawStatus(), info.rawStatus());
                     }
                     effective = info.status();
+                } catch (OctoValidationException e) {
+                    // Client-side rejection of the attacker-controlled identifier is NOT a
+                    // transient failure — never fall back to the forgeable payload status.
+                    log.warn("Status notification for {} rejected: invalid shop_transaction_id ({})",
+                            n.paymentUuid(), e.getMessage());
+                    return new WebhookResponse(403, "{\"error\":\"unauthenticatable notification\"}");
                 } catch (OctoException e) {
                     log.warn("Could not re-verify status for {} ({}); using payload status",
                             n.paymentUuid(), e.getMessage());

@@ -220,6 +220,25 @@ class OctoWebhookProcessorTest {
     }
 
     @Test
+    void blankTransactionIdIsAlsoUnauthenticatable(WireMockRuntimeInfo wm) {
+        // "" / "  " variants of the omitted-shop_transaction_id forgery must not slip
+        // into the API-recheck branch and get payload-trusted via the validation catch
+        for (String txn : new String[] {"\"\"", "\"  \""}) {
+            RecordingHandler h = new RecordingHandler();
+            String forged = """
+                    {"shop_transaction_id":%s,
+                     "octo_payment_UUID":"4556a13e-f763-4b91-9387-92395fd51ccf","status":"succeeded",
+                     "signature":"DEADBEEF","hash_key":"x","currency":"UZS","card_vendor":"Visa"}""".formatted(txn);
+
+            WebhookResponse r = client(wm, null, true).webhookProcessor(h).process(forged);
+
+            assertThat(r.status()).isEqualTo(403);
+            assertThat(h.succeeded).isNull();
+            assertThat(h.changed).isNull();
+        }
+    }
+
+    @Test
     void signedNotificationWithoutTransactionIdDispatches(WireMockRuntimeInfo wm) throws Exception {
         // good signature + no shop_transaction_id + verify-on → authenticated by signature, dispatched
         RecordingHandler h = new RecordingHandler();
