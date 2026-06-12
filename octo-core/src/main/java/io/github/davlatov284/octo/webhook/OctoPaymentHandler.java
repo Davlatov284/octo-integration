@@ -1,0 +1,50 @@
+package io.github.davlatov284.octo.webhook;
+
+/**
+ * THE single interface a merchant implements to receive OCTO events. All
+ * methods have defaults — override only what you need.
+ *
+ * <pre>{@code
+ * @Component
+ * class MyHandler implements OctoPaymentHandler {
+ *     @Override
+ *     public void onPaymentSucceeded(PaymentEvent e) {
+ *         orders.markPaid(e.shopTransactionId());
+ *     }
+ * }
+ * }</pre>
+ *
+ * <p><strong>Idempotency:</strong> OCTO re-sends capture-confirmation callbacks
+ * until it receives a decision, and may repeat status notifications. Handlers
+ * MUST tolerate duplicate events for the same payment.
+ */
+public interface OctoPaymentHandler {
+
+    /** Payment completed successfully (also receives {@link #onStatusChanged}). */
+    default void onPaymentSucceeded(PaymentEvent event) {
+    }
+
+    /** Payment canceled (also receives {@link #onStatusChanged}). */
+    default void onPaymentCanceled(PaymentEvent event) {
+    }
+
+    /** Every status notification, regardless of status (called in addition to the specific hooks). */
+    default void onStatusChanged(PaymentEvent event) {
+    }
+
+    /**
+     * A two-stage payment is held and awaits your decision. Default: capture in
+     * full. MUST be idempotent — OCTO repeats this callback until answered.
+     */
+    default CaptureDecision onCaptureRequired(CaptureEvent event) {
+        return CaptureDecision.capture();
+    }
+
+    /** Card tokenization succeeded — persist {@code event.cardToken()} here. */
+    default void onCardBound(CardBoundEvent event) {
+    }
+
+    /** Card tokenization failed. */
+    default void onCardBindFailed(CardBoundEvent event) {
+    }
+}
