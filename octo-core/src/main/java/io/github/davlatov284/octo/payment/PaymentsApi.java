@@ -111,6 +111,7 @@ public final class PaymentsApi {
      * the existing transaction instead of creating one.) Safe to retry.
      */
     public PaymentStatusInfo status(String shopTransactionId) {
+        requireNonBlank(shopTransactionId, "shopTransactionId");
         ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
         b.put("shop_transaction_id", shopTransactionId);
         JsonNode data = transport.postData("/prepare_payment", b, true);
@@ -120,8 +121,13 @@ public final class PaymentsApi {
     /**
      * Captures a held two-stage payment. {@code finalAmount} may be less than
      * the held amount — OCTO automatically refunds the difference.
+     *
+     * @throws io.github.davlatov284.octo.exception.OctoValidationException when finalAmount is null or not positive (OCTO requires final_amount for capture)
      */
     public CaptureResult capture(String paymentUuid, BigDecimal finalAmount) {
+        if (finalAmount == null || finalAmount.signum() <= 0) {
+            throw new OctoValidationException("capture: finalAmount is required by OCTO and must be positive");
+        }
         return setAccept(paymentUuid, "capture", finalAmount);
     }
 
@@ -132,10 +138,14 @@ public final class PaymentsApi {
 
     /** Partially cancels a held two-stage payment ({@code finalAmount} = amount to keep). */
     public CaptureResult cancel(String paymentUuid, BigDecimal finalAmount) {
+        if (finalAmount == null || finalAmount.signum() <= 0) {
+            throw new OctoValidationException("cancel: partial finalAmount must be positive");
+        }
         return setAccept(paymentUuid, "cancel", finalAmount);
     }
 
     private CaptureResult setAccept(String paymentUuid, String acceptStatus, BigDecimal finalAmount) {
+        requireNonBlank(paymentUuid, "paymentUuid");
         ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
         b.put("octo_payment_UUID", paymentUuid);
         b.put("accept_status", acceptStatus);
@@ -156,12 +166,23 @@ public final class PaymentsApi {
 
     /** Refund with your own idempotent {@code shop_refund_id}. */
     public RefundResult refund(String paymentUuid, BigDecimal amount, String shopRefundId) {
+        requireNonBlank(paymentUuid, "paymentUuid");
+        requireNonBlank(shopRefundId, "shopRefundId");
+        if (amount == null || amount.signum() <= 0) {
+            throw new OctoValidationException("refund: amount must be positive");
+        }
         ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
         b.put("shop_refund_id", shopRefundId);
         b.put("octo_payment_UUID", paymentUuid);
         b.put("amount", amount);
         JsonNode data = transport.postData("/refund", b, true);
-        return RefundResult.fromJson(data);
+        return RefundResult.fromJson(data, shopRefundId);
+    }
+
+    private static void requireNonBlank(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new OctoValidationException(name + " must not be blank");
+        }
     }
 
     private static void putFirstNonNull(ObjectNode node, String field, String preferred, String fallback) {
