@@ -9,8 +9,6 @@ import io.github.davlatov284.octo.internal.OctoJson;
 import io.github.davlatov284.octo.model.CardExpiry;
 import io.github.davlatov284.octo.model.PaymentMethod;
 
-import java.util.UUID;
-
 /**
  * Host-to-host card operations (PCI DSS required for raw card data) and card
  * tokenization.
@@ -115,8 +113,7 @@ public final class CardsApi {
             throw new OctoValidationException("request must not be null");
         }
         ObjectNode b = OctoJson.newObject();
-        b.put("shop_transaction_id",
-                r.shopTransactionId() != null ? r.shopTransactionId() : UUID.randomUUID().toString());
+        b.put("shop_transaction_id", r.shopTransactionId());
         b.put("pan", r.pan());
         b.put("exp", r.expiry().toApiValue());
         b.put("phone", r.phone());
@@ -126,9 +123,11 @@ public final class CardsApi {
         }
         b.put("method", r.method().apiValue());
         String returnUrl = r.returnUrl() != null ? r.returnUrl() : config.defaultReturnUrl();
-        if (returnUrl != null) {
-            b.put("return_url", returnUrl);
+        if (returnUrl == null || returnUrl.isBlank()) {
+            throw new OctoValidationException(
+                    "return_url is required by OCTO for bind_card: set BindCardRequest.returnUrl(...) or OctoClient defaultReturnUrl(...)");
         }
+        b.put("return_url", returnUrl);
         String notifyUrl = r.notifyUrl() != null ? r.notifyUrl() : config.defaultNotifyUrl();
         if (notifyUrl != null) {
             b.put("notify_url", notifyUrl);

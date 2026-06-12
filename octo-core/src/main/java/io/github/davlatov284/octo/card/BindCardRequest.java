@@ -24,7 +24,9 @@ public final class BindCardRequest {
     private final String bindNotifyUrl;
 
     private BindCardRequest(Builder b) {
-        this.shopTransactionId = b.shopTransactionId;
+        this.shopTransactionId = (b.shopTransactionId == null || b.shopTransactionId.isBlank())
+                ? java.util.UUID.randomUUID().toString()
+                : b.shopTransactionId;
         this.pan = b.pan;
         this.expiry = b.expiry;
         this.phone = b.phone;
@@ -40,6 +42,7 @@ public final class BindCardRequest {
         return new Builder();
     }
 
+    /** Never null after build() — auto-generated UUID when not supplied. */
     public String shopTransactionId() {
         return shopTransactionId;
     }
@@ -92,7 +95,12 @@ public final class BindCardRequest {
         private String notifyUrl;
         private String bindNotifyUrl;
 
-        /** Omit to auto-generate a UUID. */
+        /**
+         * Merchant transaction ID — the dedup/recovery key. Omit to auto-generate
+         * a UUID at {@code build()} time; read it back via
+         * {@link BindCardRequest#shopTransactionId()} BEFORE sending so a transient
+         * failure can be reconciled with {@code payments().status(...)}.
+         */
         public Builder shopTransactionId(String shopTransactionId) {
             this.shopTransactionId = shopTransactionId;
             return this;

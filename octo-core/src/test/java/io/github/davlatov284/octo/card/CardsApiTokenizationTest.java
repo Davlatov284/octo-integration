@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import io.github.davlatov284.octo.exception.OctoApiException;
 import io.github.davlatov284.octo.exception.OctoError;
+import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.CardExpiry;
@@ -126,5 +127,64 @@ class CardsApiTokenizationTest {
         verify(postRequestedFor(urlEqualTo("/block_card_token"))
                 .withRequestBody(matchingJsonPath("$.octo_shop_id", equalTo("123")))
                 .withRequestBody(matchingJsonPath("$.card_token", equalTo("tok-123"))));
+    }
+
+    @Test
+    void bindMintsRecoverableShopTransactionIdAtBuild() {
+        BindCardRequest r = BindCardRequest.builder()
+                .pan("8600313260861293").expiry(CardExpiry.of(26, 2))
+                .phone("998901234567").cardHolderName("X")
+                .method(PaymentMethod.UZCARD).returnUrl("https://r").build();
+        assertThat(r.shopTransactionId())
+                .matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+
+    @Test
+    void bindWithoutAnyReturnUrlThrows(WireMockRuntimeInfo wm) {
+        OctoConfig bare = new OctoConfig(123L, "s3cret", false, wm.getHttpBaseUrl(), null,
+                null, null, null, true, true, Duration.ofSeconds(5), Duration.ofSeconds(5));
+        CardsApi api = new CardsApi(new OctoHttpTransport(bare), bare);
+
+        assertThatThrownBy(() -> api.bind(BindCardRequest.builder()
+                .pan("8600").expiry(CardExpiry.of(26, 2)).phone("998").cardHolderName("X")
+                .method(PaymentMethod.UZCARD).build()))
+                .isInstanceOf(OctoValidationException.class)
+                .hasMessageContaining("return_url");
+    }
+
+    @Test
+    void tokenizationGuardsRejectBadInputs(WireMockRuntimeInfo wm) {
+        assertThatThrownBy(() -> api(wm).bind(null))
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).confirmBindOtp(" ", 819L, "61135"))
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).confirmBindOtp(BIND_UUID, 819L, ""))
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).blockToken(" "))
+                .isInstanceOf(OctoValidationException.class);
+    }
+
+    @Test
+    void blockTokenErrorEnvelopeBecomesApiException(WireMockRuntimeInfo wm) {
+        stubFor(post("/block_card_token").willReturn(okJson(
+                "{\"error\":5,\"errMessage\":\"Token not found\",\"data\":null}")));
+
+        assertThatThrownBy(() -> api(wm).blockToken("missing-token"))
+                .isInstanceOfSatisfying(OctoApiException.class,
+                        e -> assertThat(e.error()).isEqualTo(OctoError.TOKEN_NOT_FOUND));
+    }
+
+    @Test
+    void bindOmitsCvc2WhenAbsent(WireMockRuntimeInfo wm) {
+        // deliberate divergence from payWithCard (which always sends cvc2): §2.10 marks cvc2 optional for bind
+        stubFor(post("/bind_card").willReturn(okJson(
+                "{\"error\":0,\"data\":{\"octo_payment_UUID\":\"" + BIND_UUID + "\",\"status\":\"created\"}}")));
+
+        api(wm).bind(BindCardRequest.builder()
+                .pan("8600313260861293").expiry(CardExpiry.of(26, 2)).phone("998901234567")
+                .cardHolderName("X").method(PaymentMethod.UZCARD).returnUrl("https://r").build());
+
+        verify(postRequestedFor(urlEqualTo("/bind_card"))
+                .withRequestBody(notMatching("(?s).*cvc2.*")));
     }
 }
