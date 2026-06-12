@@ -9,9 +9,11 @@ import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.BasketItem;
 import io.github.davlatov284.octo.model.PaymentMethod;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 /**
  * Payment lifecycle operations: create, check status, capture/cancel a
@@ -101,6 +103,65 @@ public final class PaymentsApi {
 
         JsonNode data = transport.postData("/prepare_payment", b, true);
         return Payment.fromJson(data);
+    }
+
+    /**
+     * Checks the current status of a transaction by your shop_transaction_id.
+     * (OCTO has no dedicated endpoint — a 3-field prepare_payment call returns
+     * the existing transaction instead of creating one.) Safe to retry.
+     */
+    public PaymentStatusInfo status(String shopTransactionId) {
+        ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
+        b.put("shop_transaction_id", shopTransactionId);
+        JsonNode data = transport.postData("/prepare_payment", b, true);
+        return PaymentStatusInfo.fromJson(data);
+    }
+
+    /**
+     * Captures a held two-stage payment. {@code finalAmount} may be less than
+     * the held amount — OCTO automatically refunds the difference.
+     */
+    public CaptureResult capture(String paymentUuid, BigDecimal finalAmount) {
+        return setAccept(paymentUuid, "capture", finalAmount);
+    }
+
+    /** Cancels a held two-stage payment in full (releases the hold). */
+    public CaptureResult cancel(String paymentUuid) {
+        return setAccept(paymentUuid, "cancel", null);
+    }
+
+    /** Partially cancels a held two-stage payment ({@code finalAmount} = amount to keep). */
+    public CaptureResult cancel(String paymentUuid, BigDecimal finalAmount) {
+        return setAccept(paymentUuid, "cancel", finalAmount);
+    }
+
+    private CaptureResult setAccept(String paymentUuid, String acceptStatus, BigDecimal finalAmount) {
+        ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
+        b.put("octo_payment_UUID", paymentUuid);
+        b.put("accept_status", acceptStatus);
+        if (finalAmount != null) {
+            b.put("final_amount", finalAmount);
+        }
+        JsonNode data = transport.postData("/set_accept", b, true);
+        return CaptureResult.fromJson(data);
+    }
+
+    /**
+     * Refunds a succeeded payment (full or partial). A unique
+     * {@code shop_refund_id} is generated automatically.
+     */
+    public RefundResult refund(String paymentUuid, BigDecimal amount) {
+        return refund(paymentUuid, amount, UUID.randomUUID().toString());
+    }
+
+    /** Refund with your own idempotent {@code shop_refund_id}. */
+    public RefundResult refund(String paymentUuid, BigDecimal amount, String shopRefundId) {
+        ObjectNode b = io.github.davlatov284.octo.internal.OctoJson.newObject();
+        b.put("shop_refund_id", shopRefundId);
+        b.put("octo_payment_UUID", paymentUuid);
+        b.put("amount", amount);
+        JsonNode data = transport.postData("/refund", b, true);
+        return RefundResult.fromJson(data);
     }
 
     private static void putFirstNonNull(ObjectNode node, String field, String preferred, String fallback) {
