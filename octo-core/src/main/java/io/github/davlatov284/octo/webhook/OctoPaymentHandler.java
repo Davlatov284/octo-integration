@@ -34,7 +34,9 @@ public interface OctoPaymentHandler {
 
     /**
      * A two-stage payment is held and awaits your decision. Default: capture in
-     * full. MUST be idempotent — OCTO repeats this callback until answered.
+     * full — if you use two-stage payments and do NOT override this method,
+     * every held payment is captured for the entire amount. MUST be idempotent —
+     * OCTO repeats this callback until answered.
      */
     default CaptureDecision onCaptureRequired(CaptureEvent event) {
         return CaptureDecision.capture();
