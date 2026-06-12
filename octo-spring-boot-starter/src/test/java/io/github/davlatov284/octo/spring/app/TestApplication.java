@@ -1,4 +1,4 @@
-package io.github.davlatov284.octo.spring;
+package io.github.davlatov284.octo.spring.app;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 

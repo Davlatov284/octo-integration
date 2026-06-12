@@ -1,5 +1,6 @@
 package io.github.davlatov284.octo.spring;
 
+import io.github.davlatov284.octo.spring.app.TestApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
