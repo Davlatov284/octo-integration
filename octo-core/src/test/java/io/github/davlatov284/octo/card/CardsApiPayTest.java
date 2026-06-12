@@ -150,4 +150,38 @@ class CardsApiPayTest {
                 .cardHolderName("X").email("a@b.c").build()) // missing method
                 .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
     }
+
+    @Test
+    void cvc2AlwaysPresentOnWireEvenWhenAbsent(WireMockRuntimeInfo wm) {
+        stubFor(post("/pay/" + UUID_).willReturn(okJson(
+                "{\"error\":0,\"data\":{\"id\":822,\"uuid\":\"" + UUID_ + "\",\"status\":\"created\"}}")));
+
+        api(wm).payWithCard(UUID_, CardDetails.builder()
+                .pan("8600313260861293").expiry(CardExpiry.of(26, 2))
+                .cardHolderName("X").method(PaymentMethod.UZCARD).email("a@b.c").build());
+
+        verify(postRequestedFor(urlEqualTo("/pay/" + UUID_))
+                .withRequestBody(matchingJsonPath("$.cvc2", equalTo(""))));
+    }
+
+    @Test
+    void guardsRejectBlankInputs(WireMockRuntimeInfo wm) {
+        assertThatThrownBy(() -> api(wm).verificationInfo(" "))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).payWithToken(UUID_, " ", PaymentMethod.UZCARD, "a@b.c"))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).payWithToken(UUID_, "tok", null, "a@b.c"))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).confirmOtp(822L, 819L, ""))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).payWithCard("", null))
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoValidationException.class);
+    }
+
+    @Test
+    void missingIdParsesAsNull() {
+        PaymentConfirmation c = PaymentConfirmation.fromJson(
+                io.github.davlatov284.octo.internal.OctoJson.read("{\"uuid\":\"u\",\"status\":\"created\"}"));
+        assertThat(c.id()).isNull();
+    }
 }

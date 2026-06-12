@@ -11,14 +11,18 @@ import java.math.BigDecimal;
  * After {@code payWithCard}: Humo/Uzcard continue with the OTP chain
  * ({@code verificationInfo} → {@code confirmOtp}); Visa/MasterCard customers
  * must instead complete 3-D Secure at {@link #redirectUrl()}.
+ *
+ * <p>{@code id} may be null when OCTO omits it — callers must check before
+ * feeding it into the OTP chain ({@code confirmOtp(paymentId, ...)}).
  */
 public record PaymentConfirmation(
-        long id,
+        Long id,
         String uuid,
         PaymentStatus status,
         String rawStatus,
         BigDecimal totalSum,
         String currency,
+        /** May be null; for Visa/MasterCard this is the 3-D Secure page the customer must complete. */
         String redirectUrl,
         BigDecimal fee,
         BigDecimal transferSum,
@@ -28,12 +32,13 @@ public record PaymentConfirmation(
     /** Parses the {@code data} node; absorbs the documented {@code peyedTime} misspelling. */
     public static PaymentConfirmation fromJson(JsonNode data) {
         String raw = OctoJson.text(data, "status");
+        Long id = OctoJson.longValue(data, "id");
         Long paid = OctoJson.longValue(data, "peyedTime");
         if (paid == null) {
             paid = OctoJson.longValue(data, "payedTime"); // in case OCTO ever fixes the typo halfway
         }
         return new PaymentConfirmation(
-                OctoJson.longValue(data, "id") != null ? OctoJson.longValue(data, "id") : -1L,
+                id,
                 OctoJson.text(data, "uuid"),
                 PaymentStatus.fromApi(raw),
                 raw,

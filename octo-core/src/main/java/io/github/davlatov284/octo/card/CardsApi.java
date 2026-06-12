@@ -2,6 +2,7 @@ package io.github.davlatov284.octo.card;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.internal.OctoJson;
@@ -35,12 +36,14 @@ public final class CardsApi {
 
     /** Pays an existing payment with raw card data (POST /pay/{uuid}; no credentials by design). */
     public PaymentConfirmation payWithCard(String paymentUuid, CardDetails card) {
+        requireNonBlank(paymentUuid, "paymentUuid");
+        if (card == null) {
+            throw new OctoValidationException("card must not be null");
+        }
         ObjectNode b = OctoJson.newObject();
         b.put("pan", card.pan());
         b.put("exp", card.expiry().toApiValue());
-        if (card.cvc2() != null) {
-            b.put("cvc2", card.cvc2());
-        }
+        b.put("cvc2", card.cvc2() == null ? "" : card.cvc2());
         b.put("cardHolderName", card.cardHolderName());
         b.put("method", card.method().apiValue());
         b.put("email", card.email());
@@ -51,6 +54,12 @@ public final class CardsApi {
     /** Pays an existing payment with a saved card token (issued via {@code bind}). */
     public PaymentConfirmation payWithToken(String paymentUuid, String cardToken,
                                             PaymentMethod method, String email) {
+        requireNonBlank(paymentUuid, "paymentUuid");
+        requireNonBlank(cardToken, "cardToken");
+        requireNonBlank(email, "email");
+        if (method == null) {
+            throw new OctoValidationException("method must not be null");
+        }
         ObjectNode b = OctoJson.newObject();
         b.put("card_token", cardToken);
         b.put("method", method.apiValue());
@@ -61,6 +70,7 @@ public final class CardsApi {
 
     /** Fetches the OTP verification state for a payment (GET /verificationInfo/{uuid}). */
     public OtpInfo verificationInfo(String paymentUuid) {
+        requireNonBlank(paymentUuid, "paymentUuid");
         JsonNode data = transport.getData("/verificationInfo/" + paymentUuid);
         return OtpInfo.fromJson(data);
     }
@@ -70,6 +80,7 @@ public final class CardsApi {
      * The customer has 3 attempts; afterwards OCTO cancels the transaction.
      */
     public PaymentConfirmation confirmOtp(long paymentId, long verifyId, String smsKey) {
+        requireNonBlank(smsKey, "smsKey");
         ObjectNode b = OctoJson.newObject();
         b.put("smsKey", smsKey);
         b.put("paymentId", paymentId);
@@ -80,11 +91,21 @@ public final class CardsApi {
 
     /** Resends the OTP SMS (POST /check_pan — note the {@code expDate} field name quirk). */
     public OtpInfo resendOtp(String pan, CardExpiry expiry, long paymentId) {
+        requireNonBlank(pan, "pan");
+        if (expiry == null) {
+            throw new OctoValidationException("expiry must not be null");
+        }
         ObjectNode b = OctoJson.newObject();
         b.put("pan", pan);
         b.put("expDate", expiry.toApiValue());
         b.put("paymentId", paymentId);
         JsonNode data = transport.postData("/check_pan", b, false);
         return OtpInfo.fromJson(data);
+    }
+
+    private static void requireNonBlank(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new OctoValidationException(name + " must not be blank");
+        }
     }
 }

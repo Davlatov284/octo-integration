@@ -39,7 +39,7 @@ public final class CardDetails {
         return expiry;
     }
 
-    /** Optional. */
+    /** Optional; serialized as empty string when absent (OCTO expects the field present). */
     public String cvc2() {
         return cvc2;
     }
