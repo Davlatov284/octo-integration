@@ -49,6 +49,13 @@ class CreatePaymentRequestTest {
     }
 
     @Test
+    void buildingTwiceYieldsDistinctIdempotencyKeys() {
+        CreatePaymentRequest.Builder b = CreatePaymentRequest.builder()
+                .amount(new BigDecimal("10"), Currency.UZS).description("x");
+        assertThat(b.build().shopTransactionId()).isNotEqualTo(b.build().shopTransactionId());
+    }
+
+    @Test
     void userRequiresAllThreeFields() {
         assertThatThrownBy(() -> CreatePaymentRequest.builder()
                 .amount(new BigDecimal("10"), Currency.UZS).description("x")

@@ -153,6 +153,19 @@ class OctoHttpTransportTest {
     }
 
     @Test
+    void largeAmountsLeaveTransportInPlainNotation(WireMockRuntimeInfo wm) {
+        stubFor(post("/prepare_payment").willReturn(okJson("{\"error\":0,\"data\":{}}")));
+
+        ObjectNode body = OctoJson.newObject();
+        body.put("total_sum", java.math.BigDecimal.valueOf(1e7));
+        transport(wm).postData("/prepare_payment", body, true);
+
+        verify(postRequestedFor(urlEqualTo("/prepare_payment"))
+                .withRequestBody(containing("\"total_sum\":10000000"))
+                .withRequestBody(notMatching("(?s).*E\\+.*")));
+    }
+
+    @Test
     void foreignJson5xxIsNetworkExceptionNotSilentSuccess(WireMockRuntimeInfo wm) {
         // gateway/LB error: JSON body but NOT an OCTO envelope — must not be treated as success
         stubFor(post("/refund").willReturn(aResponse().withStatus(503)

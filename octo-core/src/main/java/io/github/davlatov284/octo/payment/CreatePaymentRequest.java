@@ -34,7 +34,9 @@ public final class CreatePaymentRequest {
     private final Integer ttlMinutes;
 
     private CreatePaymentRequest(Builder b) {
-        this.shopTransactionId = b.shopTransactionId;
+        this.shopTransactionId = (b.shopTransactionId == null || b.shopTransactionId.isBlank())
+                ? java.util.UUID.randomUUID().toString()
+                : b.shopTransactionId;
         this.amount = b.amount;
         this.currency = b.currency;
         this.description = b.description;
@@ -236,9 +238,6 @@ public final class CreatePaymentRequest {
             if (anyUser && !allUser) {
                 throw new OctoValidationException(
                         "CreatePaymentRequest: user requires all of userId, phone, email (OCTO mandates all three when user_data is sent)");
-            }
-            if (shopTransactionId == null || shopTransactionId.isBlank()) {
-                shopTransactionId = java.util.UUID.randomUUID().toString();
             }
             return new CreatePaymentRequest(this);
         }

@@ -38,7 +38,7 @@ public final class OctoJson {
         try {
             return MAPPER.writeValueAsString(node);
         } catch (JsonProcessingException e) {
-            throw new OctoValidationException("Failed to serialize request body: " + e.getMessage());
+            throw new OctoValidationException("Failed to serialize request body: " + e.getMessage(), e);
         }
     }
 
@@ -46,7 +46,7 @@ public final class OctoJson {
         try {
             return MAPPER.readTree(json);
         } catch (Exception e) {
-            throw new OctoValidationException("Malformed JSON: " + e.getMessage());
+            throw new OctoValidationException("Malformed JSON: " + e.getMessage(), e);
         }
     }
 

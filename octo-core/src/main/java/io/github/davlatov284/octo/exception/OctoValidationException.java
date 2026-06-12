@@ -9,4 +9,8 @@ public final class OctoValidationException extends OctoException {
     public OctoValidationException(String message) {
         super(message);
     }
+
+    public OctoValidationException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }
