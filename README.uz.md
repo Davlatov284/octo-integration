@@ -184,7 +184,7 @@ Tamom. Controller yo'q, imzo kodi yo'q, JSON parsing yo'q.
 
 ## Tezkor boshlash (oddiy Java)
 
-Springsiz klientni o'zingiz quryapsiz va o'zingiz foydalanadigan istalgan web freymvorkdan yalang'och webhook tanalarini (body) protsessorga uzatasiz.
+Springsiz klientni o'zingiz qurasiz va o'zingiz foydalanadigan istalgan web freymvorkdan yalang'och webhook tanalarini (body) protsessorga uzatasiz.
 
 ```java
 import io.github.davlatov284.octo.OctoClient;
@@ -245,12 +245,12 @@ Spring Boot starter tushunadigan har bir `octo.*` xususiyati (property). Kalitla
 | `octo.notification-key` | String | — | OCTO texnik jamoasidan olingan `unique_key`. O'rnatilganda status-xabarnoma imzosini tekshirishni yoqadi. |
 | `octo.verify-status-on-notification` | boolean | `true` | Status xabarnomasini yuborishdan oldin to'lov statusini API orqali qayta tekshirish (hujjatda tavsiya etilgan; quyidagi xavfsizlik eslatmasiga qarang). |
 | `octo.auto-capture` | boolean | `true` | Yaratiladigan to'lovlar uchun standart `auto_capture` (`true` = bir bosqichli darhol yechib olish). |
-| `octo.webhook.enabled` | boolean | `true` | O'rnatilgan (built-in) webhook controllerini ro'yxatdan o'tkazish. `OctoWebhookProcessor`ni o'z controleringizga ulash uchun `false` qiling. |
+| `octo.webhook.enabled` | boolean | `true` | O'rnatilgan (built-in) webhook controllerini ro'yxatdan o'tkazish. `OctoWebhookProcessor`ni o'z controlleringizga ulash uchun `false` qiling. |
 | `octo.webhook.path` | String | `/api/octo/callback` | O'rnatilgan webhook endpoint'ining yo'li (path). |
 | `octo.http.connect-timeout` | Duration | `10s` | HTTP ulanish kutish vaqti (connect timeout). |
 | `octo.http.request-timeout` | Duration | `30s` | HTTP so'rov kutish vaqti (request timeout). |
 
-Oddiy Java'da shu sozlamalar `OctoClient.builder()` da yashaydi: `shopId`, `secret`, `testMode`, `baseUrl`, `language(Language)`, `defaultReturnUrl`, `defaultNotifyUrl`, `notificationKey`, `defaultAutoCapture`, `verifyStatusOnNotification`, `connectTimeout(Duration)`, `requestTimeout(Duration)`.
+Oddiy Java'da shu sozlamalar `OctoClient.builder()` da mavjud: `shopId`, `secret`, `testMode`, `baseUrl`, `language(Language)`, `defaultReturnUrl`, `defaultNotifyUrl`, `notificationKey`, `defaultAutoCapture`, `verifyStatusOnNotification`, `connectTimeout(Duration)`, `requestTimeout(Duration)`.
 
 ---
 
@@ -315,7 +315,7 @@ public CaptureDecision onCaptureRequired(CaptureEvent event) {
 
 ### To'lov statusini tekshirish
 
-Maxsus status endpoint'i yo'q — kutubxona faqat tranzaksiya id'ingiz bilan `prepare_payment`ni qayta ishlatadi. Bu chaqiruvni qayta urinish (retry) xavfsiz.
+Maxsus status endpoint'i yo'q — kutubxona faqat tranzaksiya id'ingiz bilan `prepare_payment`ni qayta ishlatadi. Bu chaqiruvni qayta yuborish (retry) xavfsiz.
 
 ```java
 PaymentStatusInfo info = octo.payments().status(orderId);   // sizning shop_transaction_id
@@ -529,7 +529,7 @@ O'rnatilganda protsessor har bir status xabarnomasining imzosini tekshiradi, u `
 
 ### Xavfsizlik
 
-- **`notificationKey` bo'lmasa hech qachon `verify-status-on-notification` ni o'chirmang.** Ikkalasi ham o'chirilgan bo'lsa, status xabarnomalari to'liq **autentifikatsiya qilinmagan** bo'ladi — webhook URL'ingizga yeta oladigan har qanday kishi `succeeded` to'lovni soxtalashtirishi mumkin. Agar buni shunday sozlasangiz, protsessor baland ovozli ogohlantirish chiqaradi. Qayta tekshirish yoqilganda kutubxona handleringizga biror narsa aytishdan oldin OCTO'dan haqiqiy statusni qayta oladi va autentifikatsiya qilib bo'lmaydigan xabarnomani `403` bilan rad etadi.
+- **`notificationKey` bo'lmasa hech qachon `verify-status-on-notification` ni o'chirmang.** Ikkalasi ham o'chirilgan bo'lsa, status xabarnomalari to'liq **autentifikatsiya qilinmagan** bo'ladi — webhook URL'ingizga yeta oladigan har qanday kishi `succeeded` to'lovni soxtalashtirishi mumkin. Agar buni shunday sozlasangiz, protsessor keskin ogohlantirish chiqaradi. Qayta tekshirish yoqilganda kutubxona handleringizga biror narsa aytishdan oldin OCTO'dan haqiqiy statusni qayta oladi va autentifikatsiya qilib bo'lmaydigan xabarnomani `403` bilan rad etadi.
 - **Capture callback'lari** OCTO sizning `octo_secret` ingizni qaytarishi orqali autentifikatsiya qilinadi; kutubxona uni doimiy vaqtda (constant time) solishtiradi va mos kelmaganda `403` bilan javob beradi.
 - **Token callback'lari OCTO tomonidan umuman AUTENTIFIKATSIYA QILINMAGAN** — har doim `shopTransactionId` ni siz boshlagan bog'lashga (binding) nisbatan qayta tekshiring (tokenizatsiya retseptiga qarang). Kutubxona shuningdek `TokenCallback.toString()` da PAN'ni niqoblaydi (mask), shunda tasodifiy log satri to'liq karta raqamini sizdirib qo'ymaydi.
 - **Tana o'lchami cheklovlari va so'rovlar tezligini cheklash (rate limiting) sizning web qatlamingizning mas'uliyati.** Kutubxona siz unga uzatgan istalgan tanani parse qiladi; web serveringiz / shlyuzingizda (gateway) so'rov o'lchamlarini cheklang va endpoint'ni bo'g'ib turing (throttle).
@@ -592,7 +592,7 @@ DeclineReason.fromCode(CardVendor.HUMO, 116)
 
 ### Avtomatik qayta urinishlar yo'q
 
-Kutubxona o'zgartiruvchi (mutating) chaqiruvni (create, capture, refund, pay) o'z-o'zidan **hech qachon** qayta urinmaydi — to'lovni qayta yuborish mijozdan ikki marta pul yechishi mumkin. `OctoNetworkException` dan keyin siz qaror qabul qilasiz. Xavfsiz shablon: `shop_transaction_id` ingiz `build()` vaqtida o'rnatiladi va yuborishingizdan **oldin** o'qilishi mumkin, shu sababli OCTO'dan aslida nima sodir bo'lganini so'rashingiz mumkin.
+Kutubxona o'zgartiruvchi (mutating) chaqiruvni (create, capture, refund, pay) o'z-o'zidan **hech qachon** qayta bajarmaydi — to'lovni qayta yuborish mijozdan ikki marta pul yechishi mumkin. `OctoNetworkException` dan keyin siz qaror qabul qilasiz. Xavfsiz shablon: `shop_transaction_id` ingiz `build()` vaqtida o'rnatiladi va yuborishingizdan **oldin** o'qilishi mumkin, shu sababli OCTO'dan aslida nima sodir bo'lganini so'rashingiz mumkin.
 
 ```java
 CreatePaymentRequest req = CreatePaymentRequest.builder()
@@ -661,7 +661,7 @@ OCTO'ning kanonik status ro'yxatida (`statuses.html`) aniq beshta qiymat bor: `c
 OCTO hujjatlari bu yerda **bir-biriga zid keladi** (ba'zi sahifalar ~30 daqiqani nazarda tutadi, boshqalari 7 yoki 30 kunni eslatadi). Kutubxona hech qanday qiymatni taxmin qilmaydi. **Haqiqiy ushlab turish (hold) muddatini OCTO bilan tasdiqlang va har qanday hujjatlashtirilgan raqamga tayanmasdan, tezda yeching (capture) yoki bekor qiling.**
 
 **O'rnatilgan controller o'rniga o'zimning webhook controllerimdan foydalansam bo'ladimi?**
-Ha. O'rnatilgan endpoint'ni o'chirish uchun `octo.webhook.enabled: false` ni o'rnating, keyin avtomatik sozlangan `OctoWebhookProcessor`ni o'z controleringizga inject qiling:
+Ha. O'rnatilgan endpoint'ni o'chirish uchun `octo.webhook.enabled: false` ni o'rnating, keyin avtomatik sozlangan `OctoWebhookProcessor`ni o'z controlleringizga inject qiling:
 
 ```java
 @RestController
