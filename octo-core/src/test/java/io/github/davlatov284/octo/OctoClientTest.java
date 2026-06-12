@@ -62,4 +62,32 @@ class OctoClientTest {
         assertThat(octo.config().defaultAutoCapture()).isFalse();
         assertThat(octo.config().verifyStatusOnNotification()).isFalse();
     }
+
+    @Test
+    void toStringNeverLeaksCredentials() {
+        OctoClient octo = OctoClient.builder()
+                .shopId(1).secret("super-secret").notificationKey("notif-key").build();
+        assertThat(octo.config().toString())
+                .doesNotContain("super-secret")
+                .doesNotContain("notif-key")
+                .contains("secret=****");
+    }
+
+    @Test
+    void rejectsInvalidBuilderInputs() {
+        assertThatThrownBy(() -> OctoClient.builder().shopId(-1).secret("s").build())
+                .isInstanceOf(OctoValidationException.class).hasMessageContaining("positive");
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret(" ").build())
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret("s").baseUrl("ftp://x").build())
+                .isInstanceOf(OctoValidationException.class).hasMessageContaining("http");
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret("s").baseUrl(" ").build())
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret("s")
+                .connectTimeout(java.time.Duration.ZERO).build())
+                .isInstanceOf(OctoValidationException.class).hasMessageContaining("timeout");
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret("s")
+                .requestTimeout(null).build())
+                .isInstanceOf(OctoValidationException.class);
+    }
 }

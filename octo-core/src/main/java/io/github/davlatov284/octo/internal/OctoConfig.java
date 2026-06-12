@@ -21,4 +21,21 @@ public record OctoConfig(
         boolean verifyStatusOnNotification,
         Duration connectTimeout,
         Duration requestTimeout) {
+
+    /** Redacts credentials — safe for logs. */
+    @Override
+    public String toString() {
+        return "OctoConfig[shopId=" + shopId
+                + ", secret=****"
+                + ", testMode=" + testMode
+                + ", baseUrl=" + baseUrl
+                + ", language=" + language
+                + ", defaultReturnUrl=" + defaultReturnUrl
+                + ", defaultNotifyUrl=" + defaultNotifyUrl
+                + ", notificationKey=" + (notificationKey == null ? "null" : "****")
+                + ", defaultAutoCapture=" + defaultAutoCapture
+                + ", verifyStatusOnNotification=" + verifyStatusOnNotification
+                + ", connectTimeout=" + connectTimeout
+                + ", requestTimeout=" + requestTimeout + "]";
+    }
 }

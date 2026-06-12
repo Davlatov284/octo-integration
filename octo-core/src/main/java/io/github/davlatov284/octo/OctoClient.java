@@ -156,6 +156,19 @@ public final class OctoClient {
             if (secret == null || secret.isBlank()) {
                 throw new OctoValidationException("OctoClient: secret is required (merchant cabinet → secret key)");
             }
+            if (shopId <= 0) {
+                throw new OctoValidationException("OctoClient: shopId must be positive, got " + shopId);
+            }
+            if (baseUrl == null || baseUrl.isBlank()) {
+                throw new OctoValidationException("OctoClient: baseUrl must not be blank");
+            }
+            if (!baseUrl.startsWith("https://") && !baseUrl.startsWith("http://")) {
+                throw new OctoValidationException("OctoClient: baseUrl must be an http(s) URL, got " + baseUrl);
+            }
+            if (connectTimeout == null || connectTimeout.isZero() || connectTimeout.isNegative()
+                    || requestTimeout == null || requestTimeout.isZero() || requestTimeout.isNegative()) {
+                throw new OctoValidationException("OctoClient: timeouts must be positive durations");
+            }
             String url = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
             return new OctoClient(new OctoConfig(shopId, secret, testMode, url, language,
                     defaultReturnUrl, defaultNotifyUrl, notificationKey, defaultAutoCapture,
