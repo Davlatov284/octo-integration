@@ -189,7 +189,7 @@ Diqqat qiling: **controller yo'q, imzo kodi yo'q, JSON parsing yo'q.** Kutubxona
 
 ### 5. Test rejimida sinang
 
-`octo.test: true` o'rnatilganda har bir to'lov test tranzaksiyasi sifatida yaratiladi. Unit testlar uchun klientni lokal mock serverga yo'naltiring — host shunchaki `octo.base-url` bo'lgani uchun, uni [WireMock](https://wiremock.org) ga qaratib qo'yish kifoya:
+`octo.test: true` o'rnatilganda har bir to'lov test tranzaksiyasi sifatida yaratiladi. Unit testlar uchun klientni lokal mock serverga yo'naltiring — host shunchaki sozlanadigan parametr (`baseUrl` yoki Spring uchun `octo.base-url`) bo'lgani uchun, uni [WireMock](https://wiremock.org) ga qaratib qo'yish kifoya:
 
 ```java
 WireMockServer wm = new WireMockServer(options().dynamicPort());
