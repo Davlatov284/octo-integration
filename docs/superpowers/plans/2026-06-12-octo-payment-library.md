@@ -2709,7 +2709,7 @@ class PaymentsApiLifecycleTest {
         verify(postRequestedFor(urlEqualTo("/set_accept"))
                 .withRequestBody(matchingJsonPath("$.octo_payment_UUID", equalTo(UUID_)))
                 .withRequestBody(matchingJsonPath("$.accept_status", equalTo("capture")))
-                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("10.00"))));
+                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("10.0")))); // Jayway Double normalization
     }
 
     @Test
@@ -2725,7 +2725,7 @@ class PaymentsApiLifecycleTest {
         api(wm).cancel(UUID_, new BigDecimal("700.00"));
         verify(postRequestedFor(urlEqualTo("/set_accept"))
                 .withRequestBody(matchingJsonPath("$.accept_status", equalTo("cancel")))
-                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("700.00"))));
+                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("700.0")))); // Jayway Double normalization
     }
 
     @Test
@@ -2742,7 +2742,7 @@ class PaymentsApiLifecycleTest {
         assertThat(r.refundTime()).isEqualTo("2024-12-18 16:59:39");
         verify(postRequestedFor(urlEqualTo("/refund"))
                 .withRequestBody(matchingJsonPath("$.octo_payment_UUID", equalTo(UUID_)))
-                .withRequestBody(matchingJsonPath("$.amount", equalTo("1000.00")))
+                .withRequestBody(matchingJsonPath("$.amount", equalTo("1000.0"))) // Jayway Double normalization
                 .withRequestBody(matchingJsonPath("$.shop_refund_id",
                         matching("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))));
     }
