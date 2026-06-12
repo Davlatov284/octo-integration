@@ -1235,7 +1235,7 @@ public record CardExpiry(int yearTwoDigits, int month) {
 
     /** The YYMM string the OCTO API expects, e.g. {@code "2602"}. */
     public String toApiValue() {
-        return String.format("%02d%02d", yearTwoDigits, month);
+        return String.format(java.util.Locale.ROOT, "%02d%02d", yearTwoDigits, month);
     }
 }
 ```
