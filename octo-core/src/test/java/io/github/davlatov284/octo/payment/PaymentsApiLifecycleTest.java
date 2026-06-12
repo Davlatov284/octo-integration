@@ -138,6 +138,8 @@ class PaymentsApiLifecycleTest {
                 .isInstanceOf(OctoValidationException.class).hasMessageContaining("finalAmount");
         assertThatThrownBy(() -> api(wm).capture(UUID_, BigDecimal.ZERO))
                 .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).capture(UUID_, new BigDecimal("-1")))
+                .isInstanceOf(OctoValidationException.class);
     }
 
     @Test
@@ -149,6 +151,10 @@ class PaymentsApiLifecycleTest {
         assertThatThrownBy(() -> api(wm).refund(UUID_, new BigDecimal("-5")))
                 .isInstanceOf(OctoValidationException.class);
         assertThatThrownBy(() -> api(wm).status(""))
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).cancel(UUID_, BigDecimal.ZERO))
+                .isInstanceOf(OctoValidationException.class);
+        assertThatThrownBy(() -> api(wm).refund(UUID_, new BigDecimal("5"), " "))
                 .isInstanceOf(OctoValidationException.class);
     }
 
