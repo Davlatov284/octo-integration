@@ -190,7 +190,7 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
 
     <scm>
         <connection>scm:git:git://github.com/davlatov284/octo-integration.git</connection>
-        <developerConnection>scm:git:ssh://github.com:davlatov284/octo-integration.git</developerConnection>
+        <developerConnection>scm:git:ssh://git@github.com/davlatov284/octo-integration.git</developerConnection>
         <tag>HEAD</tag>
         <url>https://github.com/davlatov284/octo-integration</url>
     </scm>
@@ -239,8 +239,9 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
                 <version>${assertj.version}</version>
             </dependency>
             <dependency>
+                <!-- jetty12 flavor: Boot 3.4 BOM pins Jetty 12; plain 'wiremock' needs Jetty 11 -->
                 <groupId>org.wiremock</groupId>
-                <artifactId>wiremock</artifactId>
+                <artifactId>wiremock-jetty12</artifactId>
                 <version>${wiremock.version}</version>
             </dependency>
             <dependency>
@@ -391,7 +392,7 @@ Publishing config mirrors `~/IdeaProjects/clickIntegration/pom.xml` but inside a
         </dependency>
         <dependency>
             <groupId>org.wiremock</groupId>
-            <artifactId>wiremock</artifactId>
+            <artifactId>wiremock-jetty12</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -673,7 +674,7 @@ public final class OctoApiException extends OctoException {
         return OctoError.fromCode(errorCode);
     }
 
-    /** Human-readable error text from the API ({@code errMessage}, falling back to deprecated {@code errorMessage}). */
+    /** Human-readable error text from the API ({@code errMessage}). May be null. */
     public String errMessage() {
         return errMessage;
     }
@@ -776,8 +777,15 @@ class StatusEnumsTest {
     }
 
     @Test
+    void paymentStatusMapsNonCanonicalDocumentedValues() {
+        // set_accept / two-stage pages document these even though statuses.html omits them
+        assertThat(PaymentStatus.fromApi("failed")).isEqualTo(PaymentStatus.FAILED);
+        assertThat(PaymentStatus.fromApi("pending")).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
     void paymentStatusNeverThrows() {
-        assertThat(PaymentStatus.fromApi("failed")).isEqualTo(PaymentStatus.UNKNOWN);
+        assertThat(PaymentStatus.fromApi("weird_new_status")).isEqualTo(PaymentStatus.UNKNOWN);
         assertThat(PaymentStatus.fromApi(null)).isEqualTo(PaymentStatus.UNKNOWN);
         assertThat(PaymentStatus.fromApi("")).isEqualTo(PaymentStatus.UNKNOWN);
     }
@@ -862,6 +870,10 @@ public enum PaymentStatus {
     SUCCEEDED,
     /** Payment canceled. */
     CANCELED,
+    /** Payment failed (appears in set_accept/two-stage responses; not in the canonical statuses.html list). */
+    FAILED,
+    /** Operation still in progress (two-stage/set_accept contexts; not in the canonical statuses.html list). */
+    PENDING,
     /** Any status value this library version does not know. */
     UNKNOWN;
 
@@ -876,6 +888,8 @@ public enum PaymentStatus {
             case "waiting_for_capture" -> WAITING_FOR_CAPTURE;
             case "succeeded" -> SUCCEEDED;
             case "canceled", "cancelled" -> CANCELED;
+            case "failed" -> FAILED;
+            case "pending" -> PENDING;
             default -> UNKNOWN;
         };
     }
@@ -1222,7 +1236,7 @@ public record CardExpiry(int yearTwoDigits, int month) {
 
     /** The YYMM string the OCTO API expects, e.g. {@code "2602"}. */
     public String toApiValue() {
-        return String.format("%02d%02d", yearTwoDigits, month);
+        return String.format(java.util.Locale.ROOT, "%02d%02d", yearTwoDigits, month);
     }
 }
 ```
@@ -1555,8 +1569,8 @@ public final class BasketItem {
 
         public BasketItem build() {
             require(positionDesc != null && !positionDesc.isBlank(), "positionDesc is required");
-            require(count != null, "count is required");
-            require(price != null, "price is required");
+            require(count != null && count.signum() > 0, "count is required and must be > 0");
+            require(price != null && price.signum() >= 0, "price is required and must be >= 0");
             require(packageCode != null && !packageCode.isBlank(), "packageCode is required");
             require(vat != null, "vat is required");
             boolean hasInn = inn != null && !inn.isBlank();
@@ -2125,7 +2139,7 @@ class PaymentsApiCreateTest {
                 .withRequestBody(matchingJsonPath("$.user_data.user_id", equalTo("Elbek")))
                 .withRequestBody(matchingJsonPath("$.user_data.phone", equalTo("998901234567")))
                 .withRequestBody(matchingJsonPath("$.user_data.email", equalTo("client@mail.com")))
-                .withRequestBody(matchingJsonPath("$.total_sum", equalTo("1000.00")))
+                .withRequestBody(matchingJsonPath("$.total_sum", equalTo("1000.0"))) // Jayway JsonPath parses numbers as Double — trailing zero lost in assertion (wire value stays 1000.00)
                 .withRequestBody(matchingJsonPath("$.currency", equalTo("UZS")))
                 .withRequestBody(matchingJsonPath("$.description", equalTo("TEST_PAYMENT")))
                 .withRequestBody(matchingJsonPath("$.payment_methods[0].method", equalTo("bank_card")))
@@ -2695,7 +2709,7 @@ class PaymentsApiLifecycleTest {
         verify(postRequestedFor(urlEqualTo("/set_accept"))
                 .withRequestBody(matchingJsonPath("$.octo_payment_UUID", equalTo(UUID_)))
                 .withRequestBody(matchingJsonPath("$.accept_status", equalTo("capture")))
-                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("10.00"))));
+                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("10.0")))); // Jayway Double normalization
     }
 
     @Test
@@ -2711,7 +2725,7 @@ class PaymentsApiLifecycleTest {
         api(wm).cancel(UUID_, new BigDecimal("700.00"));
         verify(postRequestedFor(urlEqualTo("/set_accept"))
                 .withRequestBody(matchingJsonPath("$.accept_status", equalTo("cancel")))
-                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("700.00"))));
+                .withRequestBody(matchingJsonPath("$.final_amount", equalTo("700.0")))); // Jayway Double normalization
     }
 
     @Test
@@ -2728,7 +2742,7 @@ class PaymentsApiLifecycleTest {
         assertThat(r.refundTime()).isEqualTo("2024-12-18 16:59:39");
         verify(postRequestedFor(urlEqualTo("/refund"))
                 .withRequestBody(matchingJsonPath("$.octo_payment_UUID", equalTo(UUID_)))
-                .withRequestBody(matchingJsonPath("$.amount", equalTo("1000.00")))
+                .withRequestBody(matchingJsonPath("$.amount", equalTo("1000.0"))) // Jayway Double normalization
                 .withRequestBody(matchingJsonPath("$.shop_refund_id",
                         matching("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))));
     }
@@ -6312,6 +6326,22 @@ git tag v0.1.0
 - **Publishing to Maven Central** is NOT part of this plan (needs the user's GPG key + Sonatype token): `mvn clean deploy -P release` when the user is ready. The parent pom is already configured.
 - **Known doc ambiguities** are encoded as code comments + README FAQ (sha1 formula, hold expiry, exp format). Do not "fix" them silently; they're deliberate.
 - **No Lombok anywhere** — plain Java, records where possible.
-- If WireMock 3.10.0 has issues on JDK 21, any 3.9+ works; adjust `wiremock.version` in the parent pom.
+- WireMock must be the `org.wiremock:wiremock-jetty12` artifact (Boot 3.4 BOM pins Jetty 12; the default `wiremock` artifact requires Jetty 11 and fails with "no suitable HttpServerFactory"). Applied in Task 6.
+
+## Deviation log (review-driven changes that supersede the verbatim blocks above)
+
+1. **Transport envelope classification (Task 6 review, commit 60a9c8d):** `checkEnvelope` is HTTP-status-aware. Only a body with NUMERIC `error` counts as an OCTO envelope. Genuine non-zero error envelope → OctoApiException regardless of HTTP status. Foreign JSON / non-JSON / success-envelope-on-failure-status → classified by status: 5xx/429 → OctoNetworkException (transient; verify state before retry), other non-2xx (and 2xx-foreign-JSON) → OctoApiException(-1). Client uses `Redirect.NEVER`. Transport test = 18 tests.
+2. **OctoJson numeric helpers (same commit):** decimal/longValue/intValue tolerate string-encoded numbers; unparseable text → null (never fabricate 0).
+3. **PaymentStatus (Task 3 review, commit 5e5284b):** FAILED + PENDING constants added (set_accept/two-stage docs); blocks above already updated.
+4. **CardExpiry (Task 4 review, commit 09f9506):** Locale.ROOT serialization; blocks updated.
+5. **BasketItem (Task 5 review, commit fee6641):** count>0, price>=0 guards; blocks updated.
+13. **Starter test topology (Task 18 follow-up):** TestApplication moved to io.github.davlatov284.octo.spring.app — in the plan's layout @SpringBootApplication component-scanned the @RestController directly, silently bypassing the octo.webhook.enabled @ConditionalOnProperty gate (the new OctoWebhookDisabledTest caught 501-instead-of-404). Real user apps never scan the starter package; tests now mirror that. Starter = 12 tests.
+12. **Webhook processor security (Task 16 review, commit c6f8efd):** constructor WARN when notificationKey blank AND verifyStatusOnNotification off (status callbacks then unauthenticated — forge-succeeded risk documented in class+builder javadocs); token-injection caveat promoted to PUBLIC onCardBound/CardBoundEvent javadoc (cross-check shopTransactionId vs own pending binds); constant-time compares (MessageDigest.isEqual) for capture-secret echo AND SignatureVerifier; emptyBodyIs400 test. ProcessorTest = 13 tests.
+11. **Webhook parser (Task 13 review, commit 7b254b5):** TokenCallback.toString() overridden — masks PAN first6******last4, redacts expiry/cardHolderName (OCTO token callback carries FULL PAN; record auto-toString = PCI log leak). Javadoc corrected: token callbacks arrive on bind_notify_url, not notify_url (library defaults both to one endpoint). NotificationParserTest = 6 tests. CARRY-FORWARD for Task 16: token callbacks are UNAUTHENTICATED by OCTO design — processor must treat them accordingly; Task 18: body-size limits are the web layer's job.
+10. **Tokenization (Task 11 review, commit 46f1a6c):** BindCardRequest mints shop_transaction_id at build() (crash-safe recovery, mirrors 6b); bind() enforces return_url (spec-required, mirrors 6c); guards on bind/confirmBindOtp/blockToken; cvc2 deliberately OMITTED for bind when absent (§2.10 optional) — diverges from payWithCard's always-send, pinned by test bindOmitsCvc2WhenAbsent. CardsApiTokenizationTest = 10 tests.
+9. **CardsApi pay/OTP (Task 10 review, commit f92cff0):** input guards on all 5 methods (requireNonBlank parity with PaymentsApi); cvc2 ALWAYS sent ("" when absent — OCTO examples always include it); PaymentConfirmation.id is nullable Long (no -1 sentinel feeding confirmOtp). CardsApiPayTest = 11 tests.
+8. **OctoClient (Task 9 review, commit 6d3b305):** OctoConfig.toString() overridden — redacts secret/notificationKey (record default printed credentials → log-leak risk). Builder validation hardened: shopId>0, baseUrl non-blank http(s), timeouts positive non-null — all OctoValidationException. OctoClientTest = 7 tests.
+7. **Payment lifecycle (Task 8 review, commit 1423c3f):** RefundResult gains `shopRefundId` as first component — `fromJson(JsonNode, String shopRefundId)` echoes the idempotency key sent (OCTO doesn't return it; minted-then-lost key = double-refund risk). Money-op pre-flight guards: capture requires positive finalAmount (spec REQUIRED), partial cancel positive, refund positive amount, blank-identifier rejection via requireNonBlank. PaymentsApiLifecycleTest = 9 tests.
+6. **Payment creation (Task 7 review, commit 6f4848f):** (a) OctoJson.MAPPER enables StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN and transport serializes via new `OctoJson.write(JsonNode)` — `ObjectNode.toString()` ignores mapper features, so amounts like 1e7 would hit the wire as `1.0E+7`; (b) shop_transaction_id auto-UUID minted in CreatePaymentRequest.build() (readable BEFORE send → crash-safe status() recovery), not in create(); (c) notify_url required: create() throws OctoValidationException when neither request nor defaultNotifyUrl set (OCTO spec marks it required). Tests updated accordingly (PaymentsApiCreateTest 7 tests).
 - `NotificationParserTest`'s fixtures are reused by `OctoWebhookProcessorTest` — keep them package-visible `static final`.
 

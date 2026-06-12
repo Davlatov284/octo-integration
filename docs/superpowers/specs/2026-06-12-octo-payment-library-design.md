@@ -126,7 +126,7 @@ Library auto-fills: `octo_shop_id`, `octo_secret`, `init_time` (now, `yyyy-MM-dd
 
 ### 4.7 model package
 
-`PaymentStatus`: CREATED, WAIT_USER_ACTION, WAITING_FOR_CAPTURE, SUCCEEDED, CANCELED, + UNKNOWN(raw) catch-all (docs show spelling variants `waiting_user_action`, plus `failed`/`pending` in some flows — Jackson maps unknown strings to UNKNOWN preserving raw value, never throws).
+`PaymentStatus`: CREATED, WAIT_USER_ACTION, WAITING_FOR_CAPTURE, SUCCEEDED, CANCELED, FAILED, PENDING, + UNKNOWN(raw) catch-all (statuses.html lists only the first five; `failed`/`pending` appear in set_accept/two-stage docs so they get real constants; spelling variants `waiting_user_action`/`cancelled` normalized; unknown strings map to UNKNOWN preserving raw value, never throws).
 `RefundStatus`: SUCCEEDED, FAILED, PENDING, UNKNOWN. `TokenStatus`: ACTIVE, BLOCKED, INIT, FAILED, UNKNOWN.
 `PaymentMethod`: BANK_CARD, UZCARD, HUMO. `Currency`: UZS, USD, RUB + `of(String)` passthrough for others. `Language`: EN, UZ, RU.
 `BasketItem.builder()`: positionDesc, count, price, spic, packageCode, nds (enum `Vat.NONE/INCLUDED`), inn XOR pinfl (validated).
