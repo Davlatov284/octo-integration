@@ -53,6 +53,22 @@ public class OctoAutoConfiguration {
         if (p.getNotificationKey() != null) {
             b.notificationKey(p.getNotificationKey());
         }
+        OctoProperties.Payout pay = p.getPayout();
+        if (pay.getLogin() != null) {
+            b.payoutLogin(pay.getLogin());
+        }
+        if (pay.getPassword() != null) {
+            b.payoutPassword(pay.getPassword());
+        }
+        if (pay.getBaseUrl() != null) {
+            b.payoutBaseUrl(pay.getBaseUrl());
+        }
+        if (pay.getCheckoutUrl() != null) {
+            b.payoutCheckoutUrl(pay.getCheckoutUrl());
+        }
+        if (pay.getTokenRefreshMargin() != null) {
+            b.payoutTokenRefreshMargin(pay.getTokenRefreshMargin());
+        }
         return b.build();
     }
 
