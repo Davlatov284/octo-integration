@@ -7,6 +7,8 @@ import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
 import io.github.davlatov284.octo.model.Language;
 import io.github.davlatov284.octo.payment.PaymentsApi;
+import io.github.davlatov284.octo.payout.PayoutConfig;
+import io.github.davlatov284.octo.payout.PayoutsApi;
 import io.github.davlatov284.octo.webhook.OctoPaymentHandler;
 import io.github.davlatov284.octo.webhook.OctoWebhookProcessor;
 
@@ -38,13 +40,15 @@ public final class OctoClient {
     private final PaymentsApi payments;
     private final CardsApi cards;
     private final FiscalApi fiscal;
+    private final PayoutsApi payouts;
 
-    private OctoClient(OctoConfig config) {
+    private OctoClient(OctoConfig config, PayoutConfig payoutConfig) {
         this.config = config;
         this.transport = new OctoHttpTransport(config);
         this.payments = new PaymentsApi(transport, config);
         this.cards = new CardsApi(transport, config);
         this.fiscal = new FiscalApi(transport, config);
+        this.payouts = new PayoutsApi(transport, config, payoutConfig);
     }
 
     public static Builder builder() {
@@ -64,6 +68,11 @@ public final class OctoClient {
     /** Fiscal (OFD) receipt data. */
     public FiscalApi fiscal() {
         return fiscal;
+    }
+
+    /** OCT Payouts (B2C credit transfer to Humo/Uzcard). Requires payoutLogin/payoutPassword to use. */
+    public PayoutsApi payouts() {
+        return payouts;
     }
 
     /**
@@ -97,6 +106,11 @@ public final class OctoClient {
         private boolean verifyStatusOnNotification = true;
         private Duration connectTimeout = Duration.ofSeconds(10);
         private Duration requestTimeout = Duration.ofSeconds(30);
+        private String payoutLogin;
+        private String payoutPassword;
+        private String payoutBaseUrl = "https://secure.octo.uz";
+        private String payoutCheckoutUrl = "https://secure.octo.uz";
+        private Duration payoutTokenRefreshMargin = Duration.ofSeconds(60);
 
         /** Shop ID from the OCTO merchant cabinet (merchant.octo.uz). Required. */
         public Builder shopId(long shopId) {
@@ -178,6 +192,36 @@ public final class OctoClient {
             return this;
         }
 
+        /** Payout login (OCT Payouts JWT). Required only to use {@code octo.payouts()}. */
+        public Builder payoutLogin(String payoutLogin) {
+            this.payoutLogin = payoutLogin;
+            return this;
+        }
+
+        /** Payout password (OCT Payouts JWT). Required only to use {@code octo.payouts()}. */
+        public Builder payoutPassword(String payoutPassword) {
+            this.payoutPassword = payoutPassword;
+            return this;
+        }
+
+        /** Base URL for login/init/payout (default {@code https://secure.octo.uz}). */
+        public Builder payoutBaseUrl(String payoutBaseUrl) {
+            this.payoutBaseUrl = payoutBaseUrl;
+            return this;
+        }
+
+        /** Base URL for payout_info (default {@code https://secure.octo.uz}). */
+        public Builder payoutCheckoutUrl(String payoutCheckoutUrl) {
+            this.payoutCheckoutUrl = payoutCheckoutUrl;
+            return this;
+        }
+
+        /** How early to refresh the payout token before its 30-minute expiry (default 60s). */
+        public Builder payoutTokenRefreshMargin(Duration payoutTokenRefreshMargin) {
+            this.payoutTokenRefreshMargin = payoutTokenRefreshMargin;
+            return this;
+        }
+
         public OctoClient build() {
             if (shopId == null) {
                 throw new OctoValidationException("OctoClient: shopId is required (merchant cabinet → shop ID)");
@@ -198,10 +242,24 @@ public final class OctoClient {
                     || requestTimeout == null || requestTimeout.isZero() || requestTimeout.isNegative()) {
                 throw new OctoValidationException("OctoClient: timeouts must be positive durations");
             }
+            if (payoutTokenRefreshMargin == null || payoutTokenRefreshMargin.isNegative()) {
+                throw new OctoValidationException("OctoClient: payoutTokenRefreshMargin must be a non-negative duration");
+            }
             String url = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+            String payoutBase = stripTrailingSlash(payoutBaseUrl);
+            String payoutCheckout = stripTrailingSlash(payoutCheckoutUrl);
+            PayoutConfig payoutConfig = new PayoutConfig(
+                    payoutLogin, payoutPassword, payoutBase, payoutCheckout, payoutTokenRefreshMargin);
             return new OctoClient(new OctoConfig(shopId, secret, testMode, url, language,
                     defaultReturnUrl, defaultNotifyUrl, notificationKey, defaultAutoCapture,
-                    verifyStatusOnNotification, connectTimeout, requestTimeout));
+                    verifyStatusOnNotification, connectTimeout, requestTimeout), payoutConfig);
+        }
+
+        private static String stripTrailingSlash(String url) {
+            if (url == null) {
+                return null;
+            }
+            return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         }
     }
 }

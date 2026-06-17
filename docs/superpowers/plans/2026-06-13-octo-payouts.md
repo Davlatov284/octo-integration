@@ -697,13 +697,14 @@ class PayoutDtoTest {
 
     @Test
     void payoutConfigRedactsSecretsInToString() {
-        PayoutConfig c = new PayoutConfig("user", "pass", "https://secure.octo.uz",
+        // secret value avoids the substring "password" so doesNotContain is meaningful
+        PayoutConfig c = new PayoutConfig("user", "s3cr3t", "https://secure.octo.uz",
                 "https://secure.octo.uz", Duration.ofSeconds(60));
         assertThat(c.toString())
-                .doesNotContain("pass")
+                .doesNotContain("s3cr3t")
                 .contains("login=user")
                 .contains("password=****");
-        assertThat(c.password()).isEqualTo("pass"); // accessor still works
+        assertThat(c.password()).isEqualTo("s3cr3t"); // accessor still works
     }
 }
 ```

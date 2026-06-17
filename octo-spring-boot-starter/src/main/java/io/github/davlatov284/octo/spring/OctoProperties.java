@@ -52,6 +52,8 @@ public class OctoProperties {
 
     private final Http http = new Http();
 
+    private final Payout payout = new Payout();
+
     public Long getShopId() {
         return shopId;
     }
@@ -140,6 +142,10 @@ public class OctoProperties {
         return http;
     }
 
+    public Payout getPayout() {
+        return payout;
+    }
+
     public static class Webhook {
 
         /** Register the built-in webhook endpoint. */
@@ -185,6 +191,64 @@ public class OctoProperties {
 
         public void setRequestTimeout(Duration requestTimeout) {
             this.requestTimeout = requestTimeout;
+        }
+    }
+
+    public static class Payout {
+
+        /** OCT Payouts login (JWT). Required only to use octo.payouts(). */
+        private String login;
+
+        /** OCT Payouts password (JWT). Required only to use octo.payouts(). */
+        private String password;
+
+        /** Base URL for login/init/payout. */
+        private String baseUrl = "https://secure.octo.uz";
+
+        /** Base URL for payout_info. */
+        private String checkoutUrl = "https://secure.octo.uz";
+
+        /** Refresh the token this early before its 30-minute expiry. */
+        private java.time.Duration tokenRefreshMargin = java.time.Duration.ofSeconds(60);
+
+        public String getLogin() {
+            return login;
+        }
+
+        public void setLogin(String login) {
+            this.login = login;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getCheckoutUrl() {
+            return checkoutUrl;
+        }
+
+        public void setCheckoutUrl(String checkoutUrl) {
+            this.checkoutUrl = checkoutUrl;
+        }
+
+        public java.time.Duration getTokenRefreshMargin() {
+            return tokenRefreshMargin;
+        }
+
+        public void setTokenRefreshMargin(java.time.Duration tokenRefreshMargin) {
+            this.tokenRefreshMargin = tokenRefreshMargin;
         }
     }
 }
