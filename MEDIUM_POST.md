@@ -269,6 +269,48 @@ PaymentConfirmation conf = octo.cards().payWithToken(
         p.uuid(), savedCardToken, PaymentMethod.UZCARD, "client@mail.com");
 ```
 
+## OCT To'lovlar — kartaga pul o'tkazish
+
+Yuqoridagi hamma narsa mijozdan pul **oladi**. Ba'zan esa buning aksi kerak bo'ladi — pulni kartaga **chiqarish**. OCT To'lovlar aynan shuni qiladi: u qabul qiluvchining **Humo** yoki **Uzcard** kartasiga to'g'ridan-to'g'ri pul jo'natadi. Bu kreditli o'tkazma (payout) — to'lov qabul qilishning teskarisi: istalgan kartaga qaytarish (refund), cashback, marketplace sotuvchilari bilan hisob-kitob, yutuqlar yoki gig-ishchilarga haq to'lash. Sizga faqat qabul qiluvchining karta raqami (PAN) kerak — qabul qiluvchi hech qanday sahifaga kirmaydi va hech narsani tasdiqlamaydi.
+
+Oqim uchta chaqiruvdan iborat va bu yerda webhook yo'q — natijani o'zingiz so'rab turasiz (polling): `init` ma'lumotlarni tekshiradi va `octoPayoutUUID` qaytaradi, `execute` pulni haqiqatan o'tkazadi, `status` esa yakuniy natija (`SUCCEEDED` yoki `FAILED`) kelguncha so'rab turiladi. To'lovlar alohida OCT API'sidan foydalanadi — uning o'z login/paroli va 30 daqiqalik JWT'si bor, lekin siz uni hech qachon ko'rmaysiz.
+
+```java
+import io.github.davlatov284.octo.model.CardExpiry;
+import io.github.davlatov284.octo.model.CardVendor;
+import io.github.davlatov284.octo.model.Currency;
+import io.github.davlatov284.octo.payout.*;
+import java.math.BigDecimal;
+
+PayoutInit init = octo.payouts().init(InitPayoutRequest.builder()
+        .recipient(RecipientData.builder()
+                .lastName("ISAKOV").firstName("ISA")
+                .pan("9860090101437334").expiry(CardExpiry.of(28, 8))   // YYMM, bu yerda 2028-yil avgust
+                .pinfl("30906996070038").birthDate("22.03.2000")        // ixtiyoriy
+                .build())
+        .sender(SenderData.builder()
+                .lastName("ISAKOV").firstName("ISA").pinfl("12345678912345")
+                .build())
+        .amount(new BigDecimal("1000"), Currency.UZS)
+        .cardType(CardVendor.HUMO)                                       // HUMO yoki UZCARD
+        .productId("deal_1212")
+        .description("Payout for deal_1212")
+        .build());
+
+// init.octoPayoutUUID() 30 daqiqa amal qiladi — shu oraliqda execute qiling.
+if (init.status() == PayoutStatus.CHECKED) {
+    Payout payout = octo.payouts().execute(init.octoPayoutUUID());
+
+    // Webhook yo'q — yakuniy natija kerak bo'lganda statusni so'rab turing:
+    Payout latest = octo.payouts().status(init.octoPayoutUUID());
+    if (latest.status() == PayoutStatus.SUCCEEDED) {
+        // pul yetkazildi — latest.maskedPan(), latest.payoutTime() to'ldirilgan
+    }
+}
+```
+
+`init.octoPayoutUUID()` 30 daqiqa amal qiladi, shu sababli `execute` ni o'sha oraliqda chaqiring va keyingi `status` so'rovlari uchun UUID'ni saqlab qo'ying. Token, login va kerak bo'lganda qayta-login — barchasi kutubxona ichida avtomatik boshqariladi; siz hech qachon bearer sarlavhasiga (header) tegmaysiz. To'liq retsept — katta to'lovlar uchun `detailSenderData`, barcha status va xato kodlari — o'zbekcha README'ning [OCT To'lovlar bo'limida](https://github.com/davlatov284/octo-integration/blob/main/README.uz.md#oct-tolovlar-kartaga-pul-otkazish--b2c).
+
 ## Xulosa
 
 To'lov integratsiyasi — bu konvertlarni ochish, UUID generatsiya qilish, imzolarni tekshirish va uchta webhook turini ajratish haqida bo'lmasligi kerak. Bu sizning biznes mantig'ingiz haqida bo'lishi kerak: buyurtma to'landimi, mahsulot bormi, qaytarish (refund) kerakmi.
@@ -298,6 +340,6 @@ Va eng yaxshisi — bularni har bir yangi loyihada qaytadan yozishingiz shart em
 </dependency>
 ```
 
-- **To'liq hujjat (o'zbekcha):** repodagi [README.uz.md](https://github.com/davlatov284/octo-integration/blob/main/README.uz.md) — bu yerda barcha retseptlar bor: qaytarish (refund), fiskal cheklar (QR kod), host-to-host OTP zanjiri, xatoliklarni qayta ishlash va FAQ.
+- **To'liq hujjat (o'zbekcha):** repodagi [README.uz.md](https://github.com/davlatov284/octo-integration/blob/main/README.uz.md) — bu yerda barcha retseptlar bor: qaytarish (refund), fiskal cheklar (QR kod), host-to-host OTP zanjiri, kartaga pul o'tkazish (OCT to'lovlar), xatoliklarni qayta ishlash va FAQ.
 
 Savol yoki taklif bo'lsa — repodagi Issues bo'limida yozing. Loyihangizga muvaffaqiyat!
