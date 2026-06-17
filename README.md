@@ -685,6 +685,169 @@ Yes. Build one instance per shop and reuse it across threads.
 
 ---
 
+## OCT Payouts (B2C credit transfer)
+
+Everything above **takes** money from a customer. **OCT** does the opposite: it **sends** money *to* a recipient's **Humo** or **Uzcard** card. It is a credit (payout) operation — think refunds-to-any-card, cashback, marketplace seller settlements, winnings, gig-worker payouts. You only need the recipient's **card number (PAN)**; the recipient never visits a page and never confirms anything.
+
+A payout is a two-stage, poll-based flow — there is **no webhook**:
+
+```
+1. octo.payouts().init(...)   → validates the data, returns an octoPayoutUUID (status CHECKED)
+2. octo.payouts().execute(uuid) → actually moves the money (status PENDING)
+3. octo.payouts().status(uuid)  → poll until SUCCEEDED / FAILED
+```
+
+Payouts use a **separate** OCT API with its own login/password and a short-lived JWT — the library fetches and refreshes that token for you (see below).
+
+### 1. Configure payout credentials in `application.yml`
+
+OCTO issues you a payout **login** and **password** (different from your shop secret). Add an `octo.payout` block:
+
+```yaml
+octo:
+  shop-id: 242
+  secret: ${OCTO_SECRET}
+  payout:
+    login: ${OCTO_PAYOUT_LOGIN}
+    password: ${OCTO_PAYOUT_PASSWORD}
+    base-url: https://secure.octo.uz        # login / init / execute host
+    checkout-url: https://secure.octo.uz     # payout_info (status) host
+    token-refresh-margin: 60s
+```
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `octo.payout.login` | String | — (required for payouts) | OCT Payouts API login (used to fetch the JWT). |
+| `octo.payout.password` | String | — (required for payouts) | OCT Payouts API password. Keep it server-side only. |
+| `octo.payout.base-url` | String | `https://secure.octo.uz` | Host for `login`, `init` and `execute`. |
+| `octo.payout.checkout-url` | String | `https://secure.octo.uz` | Host for `payout_info` (the `status(...)` call). |
+| `octo.payout.token-refresh-margin` | Duration | `60s` | Refresh the JWT this long before its 30-minute expiry. |
+
+> **Confirm the payout hosts with OCTO.** The PDF spec leaves the payout hosts as placeholders, so `base-url`/`checkout-url` default to the payments host (`https://secure.octo.uz`). Verify the real payout endpoints with OCTO before going live and override these two keys if they differ.
+
+In plain Java the same options live on `OctoClient.builder()`: `payoutLogin`, `payoutPassword`, `payoutBaseUrl`, `payoutCheckoutUrl`, `payoutTokenRefreshMargin(Duration)`. Only `payoutLogin`/`payoutPassword` are mandatory to use `octo.payouts()`.
+
+### 2. Send a payout
+
+```java
+import io.github.davlatov284.octo.model.CardExpiry;
+import io.github.davlatov284.octo.model.CardVendor;
+import io.github.davlatov284.octo.model.Currency;
+import io.github.davlatov284.octo.payout.*;
+import java.math.BigDecimal;
+
+PayoutInit init = octo.payouts().init(InitPayoutRequest.builder()
+        .recipient(RecipientData.builder()
+                .lastName("ISAKOV").firstName("ISA")
+                .pan("9860090101437334").expiry(CardExpiry.of(28, 8))   // YYMM, here Aug 2028
+                .pinfl("30906996070038").birthDate("22.03.2000")        // optional
+                .build())
+        .sender(SenderData.builder()
+                .lastName("ISAKOV").firstName("ISA").pinfl("12345678912345")
+                .build())
+        .amount(new BigDecimal("1000"), Currency.UZS)
+        .cardType(CardVendor.HUMO)                                       // HUMO or UZCARD
+        .productId("deal_1212")
+        .description("Payout for deal_1212")
+        .build());
+
+// init.octoPayoutUUID() is valid for 30 minutes — execute within that window.
+if (init.status() == PayoutStatus.CHECKED) {
+    Payout payout = octo.payouts().execute(init.octoPayoutUUID());
+
+    // No webhook — poll the status when you need the final result:
+    Payout latest = octo.payouts().status(init.octoPayoutUUID());
+    if (latest.status() == PayoutStatus.SUCCEEDED) {
+        // money delivered — latest.maskedPan(), latest.payoutTime() are populated
+    }
+}
+```
+
+Persist `init.octoPayoutUUID()` (and your own `init.shopTransactionId()`, auto-generated when you omit it) so you can `execute` and `status` later.
+
+### 3. The token is handled for you
+
+You configure a `login`/`password`; the library fetches the 30-minute JWT on the first call, caches it, and re-logs in `token-refresh-margin` before it expires (and again automatically if OCTO rejects a stale token with error `104`). You never see a bearer header. If you want the raw token for diagnostics, `octo.payouts().login()` performs a one-off login and returns a `PayoutToken`.
+
+### 4. Large payouts — `detailSenderData`
+
+Above a threshold, OCTO requires the sender's identity document. Attach a `SenderDocument` via `.senderDocument(...)`; when present, **every** field is mandatory:
+
+```java
+InitPayoutRequest.builder()
+        // ... recipient / sender / amount / cardType / productId / description ...
+        .senderDocument(SenderDocument.builder()
+                .nationality("UZB")                    // alpha-3 ISO 3166
+                .docType(DocType.PASSPORT)             // PASSPORT, DRIV_LIC, INS_POL, ID_CARD
+                .seriesNumber("AB1234567")
+                .docExpires("04.10.2026")              // dd.MM.yyyy
+                .birthDate("03.10.2000")               // dd.MM.yyyy
+                .build())
+        .build();
+```
+
+The threshold is **36 BRV** for Uzcard and **50 BRV** for Humo. Omit the document below the threshold; supply it above. If OCTO needs it and it is missing, `init` fails with error `210` (`DETAIL_SENDER_DATA_REQUIRED`).
+
+> **The BRV value changes over time** (it is re-set periodically by law), so the library does **not** hard-code it or compute the threshold for you. Track the current BRV yourself and decide when to send `detailSenderData`, or simply react to error `210` and retry with the document attached.
+
+### 5. Payout statuses (`PayoutStatus`)
+
+`PayoutStatus.fromApi(...)` is lenient — an unrecognized value maps to `UNKNOWN` (never an exception) and the raw string stays on `rawStatus()`.
+
+| Status | Meaning |
+|---|---|
+| `INIT` | Initiated, not yet validated. |
+| `CHECKED` | Validation passed — the `init` succeeded and the payout is ready to `execute`. |
+| `PENDING` | Sent to processing, awaiting the processor's response. |
+| `SUCCEEDED` | Payout completed — money delivered. |
+| `FAILED` | Payout canceled or rejected. |
+| `UNRESOLVED` | The final result is temporarily undetermined. Keep polling `status(...)`; OCTO updates it later. If it persists, quote the `octoPayoutUUID` to OCTO support. |
+| `UNKNOWN` | A status value this library version does not recognize — check `rawStatus()`. |
+
+### 6. Error handling
+
+Payout API rejections surface as the same `OctoApiException` used everywhere else. Decode the numeric `errorCode()` into the typed payout enum with `PayoutError.fromCode(...)`:
+
+```java
+import io.github.davlatov284.octo.exception.OctoApiException;
+import io.github.davlatov284.octo.payout.PayoutError;
+
+try {
+    PayoutInit init = octo.payouts().init(request);
+    // ...
+} catch (OctoApiException e) {
+    PayoutError code = PayoutError.fromCode(e.errorCode());   // typed code; UNKNOWN for new codes
+    if (code == PayoutError.DETAIL_SENDER_DATA_REQUIRED) {
+        // re-init with .senderDocument(...)
+    }
+    // For limit-service rejections (601), e.errDescription() carries the human detail:
+    log.warn("Payout rejected {} ({}): {}", e.errorCode(), code, e.errDescription());
+}
+```
+
+Common payout codes (`PayoutError.fromCode(int)` never throws; unlisted codes map to `UNKNOWN`):
+
+| Code | Enum | Meaning |
+|---|---|---|
+| 104 | `INVALID_MERCHANT_SECRET` | Auth/token rejected (the library auto-retries this once after re-login). |
+| 201 | `INVALID_AMOUNT` | Amount invalid for this merchant/currency. |
+| 203 | `INVALID_EXP` | Recipient card expiry invalid. |
+| 210 | `DETAIL_SENDER_DATA_REQUIRED` | Amount above the BRV threshold — attach `senderDocument`. |
+| 213 | `PAYOUT_NOT_FOUND` | No payout for this `octoPayoutUUID`. |
+| 214 | `PAYOUT_TTL_EXPIRED` | The `init` UUID is older than 30 minutes — `init` again. |
+| 601 | `LIMIT_VALIDATION_FAILED` | Limit service rejected it; read `errDescription()` for the reason. |
+| 900 | `SYSTEM_ERROR` | OCT internal error — retry later or contact OCTO. |
+
+> Note: `Payout.errorCode()` (a `String`) is OCTO's *internal* processing code to quote to support — it is **not** the same as `OctoApiException.errorCode()` (the `int` envelope code you feed to `PayoutError.fromCode`).
+
+### 7. Constraints
+
+- **PAN only.** Payouts target a raw card number; there is no token-based payout. (You collect the recipient's PAN, not a saved card token.)
+- **Humo / Uzcard only.** `cardType` must be `CardVendor.HUMO` or `CardVendor.UZCARD`. `BANK_CARD` (Visa/MasterCard) is rejected at `build()` time before any HTTP call.
+- **30-minute init TTL.** The `octoPayoutUUID` returned by `init` is valid for **30 minutes**; call `execute(...)` within that window or OCTO returns error `214` (`PAYOUT_TTL_EXPIRED`) and you must `init` again.
+
+---
+
 ## License
 
 Released under the [MIT License](LICENSE).
