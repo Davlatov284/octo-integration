@@ -66,6 +66,38 @@ public final class OctoHttpTransport {
         return checkEnvelope(send(request), path).path("data");
     }
 
+    /** POST an absolute URL with {@code Authorization: Bearer}; no credential injection. Returns the {@code data} node. */
+    public JsonNode postWithBearer(String url, ObjectNode body, String bearerToken) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(config.requestTimeout())
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + bearerToken)
+                .POST(HttpRequest.BodyPublishers.ofString(OctoJson.write(body)))
+                .build();
+        return checkEnvelope(send(request), url).path("data");
+    }
+
+    /** GET an absolute URL with {@code Authorization: Bearer}. Returns the {@code data} node. */
+    public JsonNode getWithBearer(String url, String bearerToken) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(config.requestTimeout())
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + bearerToken)
+                .GET()
+                .build();
+        return checkEnvelope(send(request), url).path("data");
+    }
+
+    /** POST an absolute URL with no auth header (used for the payout login endpoint). Returns the {@code data} node. */
+    public JsonNode postNoAuth(String url, ObjectNode body) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(config.requestTimeout())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(OctoJson.write(body)))
+                .build();
+        return checkEnvelope(send(request), url).path("data");
+    }
+
     private HttpResponse<String> send(HttpRequest request) {
         try {
             return http.send(request, HttpResponse.BodyHandlers.ofString());
