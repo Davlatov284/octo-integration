@@ -33,4 +33,20 @@ class OctoClientPayoutTest {
                 .payoutTokenRefreshMargin(Duration.ofSeconds(30))
                 .build()).doesNotThrowAnyException();
     }
+
+    @Test
+    void negativePayoutTokenRefreshMarginRejected() {
+        assertThatThrownBy(() -> OctoClient.builder().shopId(1).secret("s")
+                .payoutTokenRefreshMargin(Duration.ofSeconds(-1))
+                .build())
+                .isInstanceOf(OctoValidationException.class)
+                .hasMessageContaining("payoutTokenRefreshMargin");
+    }
+
+    @Test
+    void zeroPayoutTokenRefreshMarginAccepted() {
+        assertThatCode(() -> OctoClient.builder().shopId(1).secret("s")
+                .payoutTokenRefreshMargin(Duration.ZERO)
+                .build()).doesNotThrowAnyException();
+    }
 }

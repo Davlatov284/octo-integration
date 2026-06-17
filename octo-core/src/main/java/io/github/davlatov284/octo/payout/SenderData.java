@@ -23,10 +23,12 @@ public final class SenderData {
         return new Builder();
     }
 
+    /** Sender (director) last name. */
     public String lastName() {
         return lastName;
     }
 
+    /** Sender (director) first name. */
     public String firstName() {
         return firstName;
     }

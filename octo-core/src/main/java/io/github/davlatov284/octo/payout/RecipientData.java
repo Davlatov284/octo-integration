@@ -35,10 +35,12 @@ public final class RecipientData {
         return new Builder();
     }
 
+    /** Recipient last name. */
     public String lastName() {
         return lastName;
     }
 
+    /** Recipient first name. */
     public String firstName() {
         return firstName;
     }
@@ -68,10 +70,12 @@ public final class RecipientData {
         return userId;
     }
 
+    /** Recipient phone number; optional. */
     public String phone() {
         return phone;
     }
 
+    /** Recipient email address; optional. */
     public String email() {
         return email;
     }

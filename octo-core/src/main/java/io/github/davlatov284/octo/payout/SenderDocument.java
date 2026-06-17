@@ -33,10 +33,12 @@ public final class SenderDocument {
         return nationality;
     }
 
+    /** Identity document type. */
     public DocType docType() {
         return docType;
     }
 
+    /** Document series and number. */
     public String seriesNumber() {
         return seriesNumber;
     }

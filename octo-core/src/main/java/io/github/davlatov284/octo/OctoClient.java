@@ -242,6 +242,9 @@ public final class OctoClient {
                     || requestTimeout == null || requestTimeout.isZero() || requestTimeout.isNegative()) {
                 throw new OctoValidationException("OctoClient: timeouts must be positive durations");
             }
+            if (payoutTokenRefreshMargin == null || payoutTokenRefreshMargin.isNegative()) {
+                throw new OctoValidationException("OctoClient: payoutTokenRefreshMargin must be a non-negative duration");
+            }
             String url = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
             String payoutBase = stripTrailingSlash(payoutBaseUrl);
             String payoutCheckout = stripTrailingSlash(payoutCheckoutUrl);
