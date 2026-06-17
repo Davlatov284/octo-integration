@@ -685,6 +685,169 @@ Ha. Har bir do'kon uchun bitta nusxa quring va uni oqimlar bo'ylab qayta ishlati
 
 ---
 
+## OCT To'lovlar (kartaga pul o'tkazish — B2C)
+
+Yuqoridagilarning hammasi mijozdan pul **oladi**. **OCT** esa buning aksini qiladi: u qabul qiluvchining **Humo** yoki **Uzcard** kartasiga pul **jo'natadi**. Bu kreditli o'tkazma (to'lov / payout) amali — istalgan kartaga qaytarish (refund), cashback, marketplace sotuvchilari bilan hisob-kitob, yutuqlar, gig-ishchilarga to'lovlar. Sizga faqat qabul qiluvchining **karta raqami (PAN)** kerak; qabul qiluvchi hech qanday sahifaga kirmaydi va hech narsani tasdiqlamaydi.
+
+To'lov ikki bosqichli, so'rab-turishga (polling) asoslangan oqim — bu yerda **webhook yo'q**:
+
+```
+1. octo.payouts().init(...)   → ma'lumotlarni tekshiradi, octoPayoutUUID qaytaradi (status CHECKED)
+2. octo.payouts().execute(uuid) → pulni haqiqatan o'tkazadi (status PENDING)
+3. octo.payouts().status(uuid)  → SUCCEEDED / FAILED bo'lguncha so'rab turing
+```
+
+To'lovlar **alohida** OCT API'sidan foydalanadi — uning o'z login/parol'i va qisqa muddatli JWT'si bor; kutubxona bu tokenni siz uchun oladi va yangilab turadi (quyiga qarang).
+
+### 1. `application.yml` da to'lov ma'lumotlarini sozlash
+
+OCTO sizga to'lov uchun **login** va **parol** beradi (do'kon maxfiy kalitidan farqli). `octo.payout` blokini qo'shing:
+
+```yaml
+octo:
+  shop-id: 242
+  secret: ${OCTO_SECRET}
+  payout:
+    login: ${OCTO_PAYOUT_LOGIN}
+    password: ${OCTO_PAYOUT_PASSWORD}
+    base-url: https://secure.octo.uz        # login / init / execute uchun host
+    checkout-url: https://secure.octo.uz     # payout_info (status) uchun host
+    token-refresh-margin: 60s
+```
+
+| Xususiyat | Tur | Standart | Tavsif |
+|---|---|---|---|
+| `octo.payout.login` | String | — (to'lovlar uchun majburiy) | OCT Payouts API login'i (JWT olish uchun ishlatiladi). |
+| `octo.payout.password` | String | — (to'lovlar uchun majburiy) | OCT Payouts API paroli. Uni faqat server tomonida saqlang. |
+| `octo.payout.base-url` | String | `https://secure.octo.uz` | `login`, `init` va `execute` uchun host. |
+| `octo.payout.checkout-url` | String | `https://secure.octo.uz` | `payout_info` uchun host (`status(...)` chaqiruvi). |
+| `octo.payout.token-refresh-margin` | Duration | `60s` | JWT'ni uning 30 daqiqalik amal qilish muddati tugashidan shuncha vaqt oldin yangilash. |
+
+> **To'lov host'larini OCTO bilan tasdiqlang.** PDF spetsifikatsiyasi to'lov host'larini o'rin egallovchi (placeholder) sifatida qoldiradi, shu sababli `base-url`/`checkout-url` standart bo'yicha to'lovlar host'iga (`https://secure.octo.uz`) o'rnatiladi. Ishga tushirishdan oldin haqiqiy to'lov endpoint'larini OCTO bilan tekshiring va agar ular farq qilsa, shu ikki kalitni o'zgartiring (override).
+
+Oddiy Java'da shu sozlamalar `OctoClient.builder()` da mavjud: `payoutLogin`, `payoutPassword`, `payoutBaseUrl`, `payoutCheckoutUrl`, `payoutTokenRefreshMargin(Duration)`. `octo.payouts()` dan foydalanish uchun faqat `payoutLogin`/`payoutPassword` majburiy.
+
+### 2. To'lov jo'natish
+
+```java
+import io.github.davlatov284.octo.model.CardExpiry;
+import io.github.davlatov284.octo.model.CardVendor;
+import io.github.davlatov284.octo.model.Currency;
+import io.github.davlatov284.octo.payout.*;
+import java.math.BigDecimal;
+
+PayoutInit init = octo.payouts().init(InitPayoutRequest.builder()
+        .recipient(RecipientData.builder()
+                .lastName("ISAKOV").firstName("ISA")
+                .pan("9860090101437334").expiry(CardExpiry.of(28, 8))   // YYMM, bu yerda 2028-yil avgust
+                .pinfl("30906996070038").birthDate("22.03.2000")        // ixtiyoriy
+                .build())
+        .sender(SenderData.builder()
+                .lastName("ISAKOV").firstName("ISA").pinfl("12345678912345")
+                .build())
+        .amount(new BigDecimal("1000"), Currency.UZS)
+        .cardType(CardVendor.HUMO)                                       // HUMO yoki UZCARD
+        .productId("deal_1212")
+        .description("Payout for deal_1212")
+        .build());
+
+// init.octoPayoutUUID() 30 daqiqa amal qiladi — shu oraliqda execute qiling.
+if (init.status() == PayoutStatus.CHECKED) {
+    Payout payout = octo.payouts().execute(init.octoPayoutUUID());
+
+    // Webhook yo'q — yakuniy natija kerak bo'lganda statusni so'rab turing:
+    Payout latest = octo.payouts().status(init.octoPayoutUUID());
+    if (latest.status() == PayoutStatus.SUCCEEDED) {
+        // pul yetkazildi — latest.maskedPan(), latest.payoutTime() to'ldirilgan
+    }
+}
+```
+
+Keyinroq `execute` va `status` qila olishingiz uchun `init.octoPayoutUUID()` (va o'zingizning `init.shopTransactionId()` — uni qoldirsangiz avtomatik yaratiladi) ni saqlab qo'ying.
+
+### 3. Token siz uchun boshqariladi
+
+Siz `login`/`password` ni sozlaysiz; kutubxona birinchi chaqiruvda 30 daqiqalik JWT'ni oladi, uni keshlaydi va amal qilish muddati tugashidan `token-refresh-margin` oldin qayta login qiladi (va agar OCTO eskirgan tokenni `104` xatosi bilan rad etsa, yana avtomatik). Siz hech qachon bearer sarlavhasini (header) ko'rmaysiz. Diagnostika uchun xom token kerak bo'lsa, `octo.payouts().login()` bir martalik login bajaradi va `PayoutToken` qaytaradi.
+
+### 4. Katta to'lovlar — `detailSenderData`
+
+Ma'lum chegaradan yuqorida OCTO jo'natuvchining shaxsini tasdiqlovchi hujjatini talab qiladi. `.senderDocument(...)` orqali `SenderDocument` biriktiring; u mavjud bo'lsa, **har bir** maydon majburiy:
+
+```java
+InitPayoutRequest.builder()
+        // ... recipient / sender / amount / cardType / productId / description ...
+        .senderDocument(SenderDocument.builder()
+                .nationality("UZB")                    // alpha-3 ISO 3166
+                .docType(DocType.PASSPORT)             // PASSPORT, DRIV_LIC, INS_POL, ID_CARD
+                .seriesNumber("AB1234567")
+                .docExpires("04.10.2026")              // dd.MM.yyyy
+                .birthDate("03.10.2000")               // dd.MM.yyyy
+                .build())
+        .build();
+```
+
+Chegara Uzcard uchun **36 BRV** va Humo uchun **50 BRV**. Chegaradan past bo'lsa hujjatni qoldiring; yuqori bo'lsa uni bering. Agar OCTO uni talab qilsa-yu, u yo'q bo'lsa, `init` `210` (`DETAIL_SENDER_DATA_REQUIRED`) xatosi bilan muvaffaqiyatsiz tugaydi.
+
+> **BRV qiymati vaqt o'tishi bilan o'zgaradi** (u qonun bilan davriy ravishda qayta belgilanadi), shu sababli kutubxona uni qattiq kiritib (hard-code) qo'ymaydi va chegarani siz uchun hisoblamaydi. Joriy BRV'ni o'zingiz kuzatib boring va `detailSenderData` ni qachon jo'natishni o'zingiz hal qiling, yoki shunchaki `210` xatosiga javoban hujjatni biriktirib qayta urinib ko'ring.
+
+### 5. To'lov statuslari (`PayoutStatus`)
+
+`PayoutStatus.fromApi(...)` bag'rikeng — tanilmagan qiymat `UNKNOWN` ga o'tadi (hech qachon exception emas) va xom matn `rawStatus()` da qoladi.
+
+| Status | Ma'nosi |
+|---|---|
+| `INIT` | Boshlangan, hali tekshirilmagan. |
+| `CHECKED` | Tekshiruvdan o'tdi — `init` muvaffaqiyatli bo'ldi va to'lov `execute` ga tayyor. |
+| `PENDING` | Ishlovga jo'natildi, protsessor javobini kutmoqda. |
+| `SUCCEEDED` | To'lov yakunlandi — pul yetkazildi. |
+| `FAILED` | To'lov bekor qilindi yoki rad etildi. |
+| `UNRESOLVED` | Yakuniy natija vaqtincha aniqlanmagan. `status(...)` ni so'rab turishda davom eting; OCTO uni keyinroq yangilaydi. Agar bu davom etsa, `octoPayoutUUID` ni OCTO qo'llab-quvvatlash xizmatiga ayting. |
+| `UNKNOWN` | Kutubxonaning bu versiyasi tanimaydigan status qiymati — `rawStatus()` ni tekshiring. |
+
+### 6. Xatoliklarni qayta ishlash
+
+To'lov API'sining rad etishlari hamma joyda ishlatiladigan o'sha `OctoApiException` sifatida namoyon bo'ladi. Raqamli `errorCode()` ni `PayoutError.fromCode(...)` yordamida tipizatsiyalangan to'lov enum'iga aylantiring:
+
+```java
+import io.github.davlatov284.octo.exception.OctoApiException;
+import io.github.davlatov284.octo.payout.PayoutError;
+
+try {
+    PayoutInit init = octo.payouts().init(request);
+    // ...
+} catch (OctoApiException e) {
+    PayoutError code = PayoutError.fromCode(e.errorCode());   // tipizatsiyalangan kod; yangi kodlar uchun UNKNOWN
+    if (code == PayoutError.DETAIL_SENDER_DATA_REQUIRED) {
+        // .senderDocument(...) bilan qayta init qiling
+    }
+    // Limit-xizmati rad etishlari (601) uchun e.errDescription() tushunarli tafsilotni olib yuradi:
+    log.warn("Payout rejected {} ({}): {}", e.errorCode(), code, e.errDescription());
+}
+```
+
+Keng tarqalgan to'lov kodlari (`PayoutError.fromCode(int)` hech qachon exception tashlamaydi; ro'yxatda yo'q kodlar `UNKNOWN` ga o'tadi):
+
+| Kod | Enum | Ma'nosi |
+|---|---|---|
+| 104 | `INVALID_MERCHANT_SECRET` | Autentifikatsiya/token rad etildi (kutubxona qayta login'dan keyin buni bir marta avtomatik qayta uradi). |
+| 201 | `INVALID_AMOUNT` | Summa bu merchant/valyuta uchun yaroqsiz. |
+| 203 | `INVALID_EXP` | Qabul qiluvchi kartasining amal qilish muddati yaroqsiz. |
+| 210 | `DETAIL_SENDER_DATA_REQUIRED` | Summa BRV chegarasidan yuqori — `senderDocument` biriktiring. |
+| 213 | `PAYOUT_NOT_FOUND` | Bu `octoPayoutUUID` uchun to'lov topilmadi. |
+| 214 | `PAYOUT_TTL_EXPIRED` | `init` UUID'i 30 daqiqadan eski — qayta `init` qiling. |
+| 601 | `LIMIT_VALIDATION_FAILED` | Limit xizmati uni rad etdi; sababni `errDescription()` dan o'qing. |
+| 900 | `SYSTEM_ERROR` | OCT ichki xatosi — keyinroq qayta urinib ko'ring yoki OCTO bilan bog'laning. |
+
+> Eslatma: `Payout.errorCode()` (`String`) — bu OCTO'ning qo'llab-quvvatlash xizmatiga aytiladigan *ichki* ishlov kodi — u `OctoApiException.errorCode()` (siz `PayoutError.fromCode` ga beradigan `int` konvert kodi) bilan **bir xil emas**.
+
+### 7. Cheklovlar
+
+- **Faqat PAN.** To'lovlar xom karta raqamiga yo'naltiriladi; token asosidagi to'lov yo'q. (Siz qabul qiluvchining PAN'ini olasiz, saqlangan karta tokenini emas.)
+- **Faqat Humo / Uzcard.** `cardType` `CardVendor.HUMO` yoki `CardVendor.UZCARD` bo'lishi shart. `BANK_CARD` (Visa/MasterCard) har qanday HTTP chaqiruvidan oldin `build()` paytida rad etiladi.
+- **30 daqiqalik init TTL.** `init` qaytargan `octoPayoutUUID` **30 daqiqa** amal qiladi; shu oraliqda `execute(...)` ni chaqiring, aks holda OCTO `214` (`PAYOUT_TTL_EXPIRED`) xatosini qaytaradi va siz qayta `init` qilishingiz kerak.
+
+---
+
 ## Litsenziya
 
 [MIT Litsenziyasi](LICENSE) ostida chiqarilgan.
