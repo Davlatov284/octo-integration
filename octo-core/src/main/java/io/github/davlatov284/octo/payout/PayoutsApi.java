@@ -2,6 +2,7 @@ package io.github.davlatov284.octo.payout;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.github.davlatov284.octo.exception.OctoApiException;
 import io.github.davlatov284.octo.exception.OctoValidationException;
 import io.github.davlatov284.octo.internal.OctoConfig;
 import io.github.davlatov284.octo.internal.OctoHttpTransport;
@@ -58,6 +59,82 @@ public final class PayoutsApi {
         return new PayoutToken(accessToken, clock.instant().plusSeconds(seconds));
     }
 
+    /**
+     * Initiates a payout (POST {@code /api/payouts/init}); validates and returns
+     * an {@code octoPayoutUUID} with status {@code CHECKED}. Shop credentials are
+     * injected from the client config.
+     *
+     * @throws OctoApiException if OCTO rejects the payout (see {@link PayoutError})
+     * @throws OctoValidationException if payout credentials are not configured
+     */
+    public PayoutInit init(InitPayoutRequest r) {
+        ObjectNode body = OctoJson.newObject();
+        body.put("octoShopId", octoConfig.shopId());
+        body.put("octoSecret", octoConfig.secret());
+        body.put("shopTransactionId", r.shopTransactionId());
+
+        ObjectNode user = body.putObject("userData");
+        RecipientData rcp = r.recipient();
+        user.put("lastName", rcp.lastName());
+        user.put("firstName", rcp.firstName());
+        user.put("pan", rcp.pan());
+        user.put("exp", rcp.expiry().toApiValue());
+        putIfPresent(user, "userId", rcp.userId());
+        putIfPresent(user, "phone", rcp.phone());
+        putIfPresent(user, "email", rcp.email());
+        putIfPresent(user, "recipientPinfl", rcp.pinfl());
+        putIfPresent(user, "recipientBirthDate", rcp.birthDate());
+
+        ObjectNode snd = body.putObject("senderData");
+        SenderData s = r.sender();
+        snd.put("lastName", s.lastName());
+        snd.put("firstName", s.firstName());
+        putIfPresent(snd, "middleName", s.middleName());
+        snd.put("pinfl", s.pinfl());
+
+        SenderDocument doc = r.senderDocument();
+        if (doc != null) {
+            ObjectNode d = body.putObject("detailSenderData");
+            d.put("nationality", doc.nationality());
+            d.put("docType", doc.docType().apiValue());
+            d.put("seriesNumber", doc.seriesNumber());
+            d.put("docExpires", doc.docExpires());
+            d.put("birthDate", doc.birthDate());
+        }
+
+        body.put("totalAmount", r.amount());
+        body.put("currency", r.currency().code());
+        body.put("cardType", r.cardTypeApiValue());
+        body.put("productId", r.productId());
+        body.put("description", r.description());
+        if (r.language() != null) {
+            body.put("language", r.language().apiValue());
+        }
+
+        JsonNode data = postAuthedWithRetry(payoutBaseUrl() + "/api/payouts/init", body);
+        return PayoutInit.fromJson(data);
+    }
+
+    /**
+     * Executes a previously-initiated payout (POST {@code /api/payouts/payout}).
+     * The {@code octoPayoutUUID} from {@link #init} lives 30 minutes.
+     */
+    public Payout execute(String octoPayoutUUID) {
+        requireNonBlank(octoPayoutUUID, "octoPayoutUUID");
+        ObjectNode body = OctoJson.newObject();
+        body.put("octoPayoutUUID", octoPayoutUUID);
+        JsonNode data = postAuthedWithRetry(payoutBaseUrl() + "/api/payouts/payout", body);
+        return Payout.fromJson(data);
+    }
+
+    /** Checks payout status (GET {@code /api/payouts/payout_info/{uuid}}). Safe to poll. */
+    public Payout status(String octoPayoutUUID) {
+        requireNonBlank(octoPayoutUUID, "octoPayoutUUID");
+        String url = payoutCheckoutUrl() + "/api/payouts/payout_info/" + octoPayoutUUID;
+        JsonNode data = getAuthedWithRetry(url);
+        return Payout.fromJson(data);
+    }
+
     /** Returns a valid bearer token string, fetching/refreshing as needed. */
     String currentBearer() {
         PayoutToken current = token;
@@ -106,5 +183,56 @@ public final class PayoutsApi {
                             + "(OctoClient.builder().payoutLogin(...).payoutPassword(...))");
         }
         return payoutConfig;
+    }
+
+    private JsonNode postAuthedWithRetry(String url, ObjectNode body) {
+        requireConfig();
+        try {
+            return transport.postWithBearer(url, body, currentBearer());
+        } catch (OctoApiException e) {
+            if (isAuthError(e)) {
+                invalidateToken();
+                return transport.postWithBearer(url, body, currentBearer());
+            }
+            throw e;
+        }
+    }
+
+    private JsonNode getAuthedWithRetry(String url) {
+        requireConfig();
+        try {
+            return transport.getWithBearer(url, currentBearer());
+        } catch (OctoApiException e) {
+            if (isAuthError(e)) {
+                invalidateToken();
+                return transport.getWithBearer(url, currentBearer());
+            }
+            throw e;
+        }
+    }
+
+    private static boolean isAuthError(OctoApiException e) {
+        // 104 INVALID_MERCHANT_SECRET signals a rejected/expired token
+        return e.errorCode() == PayoutError.INVALID_MERCHANT_SECRET.code();
+    }
+
+    private String payoutBaseUrl() {
+        return requireConfig().baseUrl();
+    }
+
+    private String payoutCheckoutUrl() {
+        return requireConfig().checkoutUrl();
+    }
+
+    private static void putIfPresent(ObjectNode node, String field, String value) {
+        if (value != null && !value.isBlank()) {
+            node.put(field, value);
+        }
+    }
+
+    private static void requireNonBlank(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new OctoValidationException(name + " must not be blank");
+        }
     }
 }
