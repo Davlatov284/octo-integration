@@ -86,6 +86,16 @@ class PayoutsApiTokenTest {
     }
 
     @Test
+    void loginRejectsMissingAccessToken(WireMockRuntimeInfo wm) {
+        stubFor(post("/lk/login").willReturn(okJson("{\"error\":0,\"data\":{\"expires_in\":1800}}")));
+        PayoutsApi api = new PayoutsApi(new OctoHttpTransport(octoConfig()), octoConfig(), payoutConfig(wm),
+                Clock.systemUTC());
+        assertThatThrownBy(api::login)
+                .isInstanceOf(io.github.davlatov284.octo.exception.OctoApiException.class)
+                .hasMessageContaining("access_token");
+    }
+
+    @Test
     void payoutsWithoutCredentialsFailFast() {
         PayoutsApi api = new PayoutsApi(new OctoHttpTransport(octoConfig()), octoConfig(), null);
         assertThatThrownBy(api::login)

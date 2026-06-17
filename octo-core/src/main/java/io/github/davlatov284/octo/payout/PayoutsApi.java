@@ -54,6 +54,10 @@ public final class PayoutsApi {
         body.put("password", cfg.password());
         JsonNode data = transport.postNoAuth(cfg.baseUrl() + "/lk/login", body);
         String accessToken = OctoJson.text(data, "access_token");
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new OctoApiException(-1,
+                    "OCT Payouts login returned no access_token", "", null);
+        }
         Integer expiresIn = OctoJson.intValue(data, "expires_in");
         long seconds = expiresIn != null ? expiresIn : 1800L;
         return new PayoutToken(accessToken, clock.instant().plusSeconds(seconds));

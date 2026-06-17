@@ -36,7 +36,9 @@ class OctoBearerTransportTest {
                 .withHeader("Content-Type", containing("application/json"))
                 .withRequestBody(matchingJsonPath("$.a", equalTo("b")))
                 .withRequestBody(notMatching("(?s).*octo_secret.*"))
-                .withRequestBody(notMatching("(?s).*octoSecret.*")));
+                .withRequestBody(notMatching("(?s).*octoSecret.*"))
+                .withRequestBody(notMatching("(?s).*octo_shop_id.*"))
+                .withRequestBody(notMatching("(?s).*octoShopId.*")));
     }
 
     @Test
