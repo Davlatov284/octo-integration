@@ -94,7 +94,9 @@ public final class OctoHttpTransport {
                 message = OctoJson.text(root, "errorMessage"); // deprecated duplicate
             }
             log.debug("OCTO API {} answered error {}: {}", path, errorNode.asInt(), message);
-            throw new OctoApiException(errorNode.asInt(), message, root.path("apiMessageForDevelopers").asText(""));
+            throw new OctoApiException(errorNode.asInt(), message,
+                    root.path("apiMessageForDevelopers").asText(""),
+                    OctoJson.text(root, "errDescription"));
         }
         if (octoEnvelope && status / 100 == 2) {
             return root;

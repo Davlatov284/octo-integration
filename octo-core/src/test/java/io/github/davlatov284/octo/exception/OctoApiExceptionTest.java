@@ -32,4 +32,19 @@ class OctoApiExceptionTest {
         assertThat(new OctoNetworkException("io", new java.io.IOException())).isInstanceOf(OctoException.class);
         assertThat(new OctoValidationException("bad")).isInstanceOf(OctoException.class);
     }
+
+    @Test
+    void threeArgCtorLeavesErrDescriptionNull() {
+        OctoApiException e = new OctoApiException(2, "Wrong secret", "hint");
+        assertThat(e.errDescription()).isNull();
+    }
+
+    @Test
+    void fourArgCtorExposesErrDescription() {
+        OctoApiException e = new OctoApiException(601, "LIMIT_VALIDATION_FAILED", "", "Single limit: max 1 000 000");
+        assertThat(e.errorCode()).isEqualTo(601);
+        assertThat(e.errMessage()).isEqualTo("LIMIT_VALIDATION_FAILED");
+        assertThat(e.apiMessageForDevelopers()).isEmpty();
+        assertThat(e.errDescription()).isEqualTo("Single limit: max 1 000 000");
+    }
 }
